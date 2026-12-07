@@ -58,6 +58,17 @@ th{background:var(--acc);color:var(--accfg);position:sticky;top:0;font-size:12px
 tr:nth-child(even) td{background:rgba(127,127,100,.08)}
 textarea,.card input{width:100%;background:var(--bg)}
 .two{display:flex;gap:10px}.two>div{flex:1}
+#chatMessages{height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding:8px;background:var(--bg);border:1px solid var(--line);border-radius:10px}
+.chat-empty{color:var(--mut);font-size:13px;margin:auto;text-align:center}
+.chat-msg{max-width:88%;padding:8px 10px;border-radius:12px;background:var(--card);border:1px solid var(--line);overflow-wrap:anywhere}
+.chat-msg.mine{align-self:flex-end;background:var(--acc);color:var(--accfg);border-color:var(--acc)}
+.chat-meta{font-size:11px;opacity:.72;margin-bottom:3px}
+.chat-body{white-space:pre-wrap;font-size:14px}
+.chat-compose{display:flex;gap:7px;margin-top:8px}
+.chat-compose input{min-width:0;flex:1;background:var(--bg)}
+.chat-foot{font-size:12px;color:var(--mut);margin-top:6px}
+.compact-moves textarea{font-size:13px}
+
 #cust{display:flex;align-items:center;gap:6px}#cust input{width:74px;padding:7px 8px}
 #note,#offer{display:none;flex-direction:column;gap:6px;padding:10px 12px;margin-bottom:10px;background:var(--card);border:1px solid var(--acc);border-radius:12px}
 #offer{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
@@ -84,13 +95,13 @@ textarea,.card input{width:100%;background:var(--bg)}
 </div>
 <div class="right">
 <div class="card"><h2>Play online with a friend</h2><ol class="steps"><li>Press <b>Create game</b> and share your short code.</li><li>Your friend enters that code and presses <b>Join game</b>.</li><li>You will connect automatically when they join.</li></ol><div class="bar" style="margin-top:0"><button id="mk" class="pri">Create game</button><button id="jn">Join game</button><button id="cc">Copy my code</button></div><textarea id="mine" rows="2" readonly placeholder="Your short invitation code appears here"></textarea><div id="net" style="font-weight:bold;margin-top:6px">Not connected</div></div>
+<div class="card" id="chatCard"><h2>Chat</h2><div id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"><div class="chat-empty">Messages with your opponent will appear here.</div></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Write a chat message"><button class="pri" type="submit">Send</button></form><div class="chat-foot" id="chatStatus">Connect to a friend to chat live.</div></div>
 <div class="card"><h2>Friends</h2><div id="frl" style="font-size:14px"></div></div>
 <div class="card"><h2>Moves</h2><div id="moves"><table><thead><tr><th>#</th><th>White</th><th>Black</th></tr></thead><tbody id="mb"></tbody></table></div></div>
-<div class="card"><h2>Type a move (e.g. e4, Nf3, O-O)</h2><input id="mi" placeholder="Enter a move, then press Enter" autocomplete="off" autocapitalize="off"><div id="merr" style="color:#c0392b;font-size:13px;min-height:18px"></div></div>
-<div class="card"><h2>Game text (copy it, or paste moves and load them)</h2><textarea id="pgn" rows="4"></textarea><div class="bar" style="margin-bottom:0"><button id="copy">Copy</button><button id="load">Load moves</button></div></div>
+<div class="card compact-moves"><h2>Moves &amp; game text</h2><input id="mi" placeholder="Enter a move (e.g. e4, Nf3, O-O)" autocomplete="off" autocapitalize="off"><div id="merr" style="color:#c0392b;font-size:13px;min-height:16px"></div><textarea id="pgn" rows="2" aria-label="Game text" placeholder="Game notation (PGN)"></textarea><div class="bar" style="margin:7px 0 0"><button id="copy">Copy</button><button id="load">Load moves</button></div></div>
 </div>
 <div class="left" style="flex-basis:100%;max-width:none">
-<div class="card"><h2>Chat</h2><div class="two"><div><b>White</b><textarea id="cw" rows="4"></textarea></div><div><b>Black</b><textarea id="cb" rows="4"></textarea></div></div></div>
+<div hidden><textarea id="cw"></textarea><textarea id="cb"></textarea></div>
 <div class="card"><h2>Game history</h2><textarea id="gh" rows="3" placeholder="Write down your results or notes here"></textarea></div>
 <div class="card"><h2>Player profile</h2>
 <div class="profile-grid">
@@ -158,6 +169,14 @@ let friends={},lastScored='';try{friends=JSON.parse(localStorage.getItem('chess_
 function saveFr(){try{localStorage.setItem('chess_fr',JSON.stringify(friends))}catch(e){}}
 let cur=init(),hist=[],sel=-1,flip=false,pend=null,base=600000,inc=0,T={w:600000,b:600000},run=false,last=0,flagged='',applying=false,dc=null,myColor='',host=false,lastKey='',pre=null,drawMode=false,ds=-1,marks={},arrows={},peer=null,iWant=false,peerWants=false,ended='',offerIn=false,offerOut=false,dragFrom=-1,dragging=false,ghost=null,sx=0,sy=0,suppress=false,rmIn=false,rmOut=false;
 const KEY='chess_sheet_v1';
+const CHAT_KEY='chess_chat_v1';
+let chatMessages=[];
+try{chatMessages=JSON.parse(localStorage.getItem(CHAT_KEY)||'[]');if(!Array.isArray(chatMessages))chatMessages=[]}catch(e){chatMessages=[]}
+function saveChat(){try{localStorage.setItem(CHAT_KEY,JSON.stringify(chatMessages.slice(-120)))}catch(e){}}
+function renderChat(){const box=$('chatMessages');if(!box)return;box.innerHTML='';if(!chatMessages.length){const empty=document.createElement('div');empty.className='chat-empty';empty.textContent='Messages with your opponent will appear here.';box.appendChild(empty)}else for(const m of chatMessages.slice(-100)){const item=document.createElement('div');item.className='chat-msg'+(m.mine?' mine':'');const meta=document.createElement('div');meta.className='chat-meta';meta.textContent=(m.name||'Player')+' · '+new Date(m.time||Date.now()).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});const body=document.createElement('div');body.className='chat-body';body.textContent=m.text;item.append(meta,body);box.appendChild(item)}box.scrollTop=box.scrollHeight;$('chatStatus').textContent=dc&&dc.open?'Connected · messages are sent to your opponent.':'Connect to a friend to chat live.'}
+function playChatSound(){try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;const ctx=playChatSound.ctx||(playChatSound.ctx=new AC());if(ctx.state==='suspended')ctx.resume();const now=ctx.currentTime,master=ctx.createGain();master.gain.setValueAtTime(1.5,now);master.connect(ctx.destination);[880,1175,1568].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=now+i*.12;o.type='sine';o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.65,t+.018);g.gain.exponentialRampToValueAtTime(.001,t+.23);o.connect(g);g.connect(master);o.start(t);o.stop(t+.24)})}catch(e){}}
+function addChatMessage(m,notify){if(!m||typeof m.text!=='string'||!m.text.trim())return;const id=m.id||String(m.time||Date.now())+'-'+m.text.slice(0,12);if(chatMessages.some(x=>x.id===id))return;chatMessages.push({id,text:m.text.slice(0,500),name:String(m.name||'Opponent').slice(0,40),time:Number(m.time)||Date.now(),mine:!!m.mine});chatMessages=chatMessages.slice(-120);saveChat();renderChat();if(notify)playChatSound()}
+
 let reviewing=false,reviewBackup=null,reviewPly=0,lastSavedGameKey='';
 let profileName='Matthias',opponentName='Opponent',colorChoice='random';
 function readProfile(){try{const p=JSON.parse(localStorage.getItem('chess_profile_v1')||'{}');profileName=p.name||'Matthias';opponentName=p.opponent||'Opponent';colorChoice=p.color||'random'}catch(e){}}
@@ -204,6 +223,8 @@ $('new').onclick=()=>{if(reviewing)exitReview();if(hist.length&&!confirm('Start 
 $('flip').onclick=()=>{flip=!flip;render()};
 $('copy').onclick=()=>{const t=$('pgn');t.select();try{navigator.clipboard.writeText(t.value).catch(()=>document.execCommand('copy'))}catch(e){try{document.execCommand('copy')}catch(_){}}};
 $('load').onclick=()=>{const e=loadMoves($('pgn').value);$('merr').textContent=e;resetClocks();render()};
+$('chatForm').addEventListener('submit',e=>{e.preventDefault();const text=$('chatInput').value.trim();if(!text)return;const m={id:ME+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),text,name:(myColor==='w'?$('wn').value:myColor==='b'?$('bn').value:profileName).trim()||'Player',time:Date.now()};addChatMessage({...m,mine:true},false);if(dc&&dc.open)send({t:'chat',...m});$('chatInput').value='';$('chatInput').focus()});
+renderChat();
 for(const id of['wn','bn','cw','cb','gh'])$(id).oninput=()=>{save();renderPlayers();renderClocks();send({t:'f',id,v:$(id).value})};
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){$('wn').value=d.wn||'';$('bn').value=d.bn||'';$('cw').value=d.cw||'';$('cb').value=d.cb||'';$('gh').value=d.gh&&d.gh!=='Matthias-Gemini: 1-0'?d.gh:'';flip=false;if(d.base!=null){base=d.base;inc=d.inc||0;T=d.T||{w:base,b:base};flagged=d.flagged||'';ended=d.ended||''}loadMoves((d.san||[]).join(' '));if(ended||flagged||!legal(cur).length){cur=init();hist=[];resetClocks()}}}catch(e){}
 function fmt(ms){if(!base)return'∞';ms=Math.max(0,ms);if(ms<20000)return(ms/1000).toFixed(1);const m=Math.floor(ms/60000),x=Math.floor(ms/1000)%60;return m+':'+(x<10?'0':'')+x}
@@ -236,7 +257,7 @@ $('tsel').onchange=$('isel').onchange=$('cm').oninput=$('ci').oninput=onTime;
 $('cpause').onclick=()=>{if(flagged||!base||!legal(cur).length)return;if(run){tick();run=false}else{run=true;last=Date.now()}render()};
 const send=o=>{if(dc&&dc.open)dc.send(JSON.stringify(o))};
 function sendGame(force){const k=JSON.stringify([hist.map(h=>h.san),base,inc,Math.round(T.w/100),Math.round(T.b/100),run,flagged,ended]);if(!force&&k==lastKey)return;lastKey=k;send({t:'g',san:hist.map(h=>h.san),base,inc,T:{...T},run,flagged,ended})}
-function recv(m){if(m.t=='dr'){offerIn=true;render();return}if(m.t=='dd'){offerOut=false;$('merr').textContent='Draw offer declined.';render();return}if(m.t=='bye'){peer=null;myColor='';pre=null;iWant=peerWants=false;offerIn=offerOut=rmIn=rmOut=false;$('net').textContent='Your opponent left the game.';renderFriends();render();return}if(m.t=='hi'){peer={id:m.id,name:m.name||''};if(!host){myColor=opp(m.color||'w');flip=myColor==='b';$('net').textContent='Connected – you play '+(myColor==='w'?'White':'Black')}if(friends[m.id]&&m.name){friends[m.id].name=m.name;saveFr()}renderFriends();render();return}if(m.t=='fr'){peerWants=true;if(iWant)addFriend();renderFriends();return}if(m.t=='rm'){rmIn=true;renderFriends();return}if(m.t=='rmd'){rmOut=false;renderFriends();return}if(m.t=='rma'){doRematch();return}if(m.t=='f'){$(m.id).value=m.v;applying=true;save();applying=false;renderPlayers();renderClocks();return}
+function recv(m){if(m.t=='chat'){addChatMessage({...m,mine:false},true);return}if(m.t=='chatHistory'){(m.items||[]).forEach(x=>addChatMessage({...x,mine:false},false));return}if(m.t=='dr'){offerIn=true;render();return}if(m.t=='dd'){offerOut=false;$('merr').textContent='Draw offer declined.';render();return}if(m.t=='bye'){peer=null;myColor='';pre=null;iWant=peerWants=false;offerIn=offerOut=rmIn=rmOut=false;$('net').textContent='Your opponent left the game.';renderFriends();render();return}if(m.t=='hi'){peer={id:m.id,name:m.name||''};if(!host){myColor=opp(m.color||'w');flip=myColor==='b';$('net').textContent='Connected – you play '+(myColor==='w'?'White':'Black')}if(friends[m.id]&&m.name){friends[m.id].name=m.name;saveFr()}renderFriends();render();return}if(m.t=='fr'){peerWants=true;if(iWant)addFriend();renderFriends();return}if(m.t=='rm'){rmIn=true;renderFriends();return}if(m.t=='rmd'){rmOut=false;renderFriends();return}if(m.t=='rma'){doRematch();return}if(m.t=='f'){$(m.id).value=m.v;applying=true;save();applying=false;renderPlayers();renderClocks();return}
 if(m.t!='g')return;applying=true;base=m.base;inc=m.inc;T=m.T||{w:base,b:base};flagged=m.flagged;ended=m.ended||'';offerIn=false;if(hist.map(h=>h.san).join(' ')!==m.san.join(' '))loadMoves(m.san.join(' '));lastKey=JSON.stringify([hist.map(h=>h.san),base,inc,m.run&&!m.flagged,flagged]);
 timeUI();sel=-1;pend=null;run=!!m.run&&!flagged;last=Date.now();render();lastKey=JSON.stringify([hist.map(h=>h.san),base,inc,run,flagged,ended]);applying=false;tryPre()}
 function chooseOnlineColor(){return colorChoice==='random'?(Math.random()<.5?'w':'b'):colorChoice}
@@ -245,7 +266,7 @@ function chan(ch){
  ch.on('open',()=>{
   if(host){myColor=chooseOnlineColor();flip=myColor==='b'}
   $('net').textContent=host?'Connected – you play '+(myColor==='w'?'White':'Black'):'Connected – assigning colours…';
-  if(host){sendGame(true);for(const id of['wn','bn','cw','cb','gh'])send({t:'f',id,v:$(id).value})}
+  if(host){sendGame(true);for(const id of['wn','bn','cw','cb','gh'])send({t:'f',id,v:$(id).value});send({t:'chatHistory',items:chatMessages.slice(-60).map(x=>({id:x.id,text:x.text,name:x.name,time:x.time}))})}
   if(host)send({t:'hi',id:ME,name:$('wn').value,color:myColor});render();
  });
  ch.on('data',data=>{try{recv(typeof data==='string'?JSON.parse(data):data)}catch(e){}});

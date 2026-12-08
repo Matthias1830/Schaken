@@ -704,7 +704,7 @@ async function respondChallenge(id,status){
   const challenge=socialChallenges.find(c=>c.id===id);
   if(!challenge)throw new Error('Challenge not found. Refresh and try again.');
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
-  closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
+  showPage('home');closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
   base=gameBase;inc=gameInc;resetClocks();render();note('Preparing your game room…');
   const room=new Peer();peerClient=room;
   room.on('open',async peerId=>{
@@ -722,6 +722,7 @@ async function joinAcceptedChallenge(c){
  if(!c||!c.recipient_peer_id||startedChallengeIds.has(c.id))return;
  startedChallengeIds.add(c.id);
  try{
+  showPage('home');
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
   base=Number(c.base_ms)||0;inc=Number(c.increment_ms)||0;resetClocks();render();
   socialMessage('Challenge accepted. Joining '+socialUsername(c.recipient_id)+'…');

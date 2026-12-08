@@ -654,6 +654,13 @@ initSupabaseAccounts();
 
 /* Supabase friends and live presence */
 
+async function showSocialNotification(title,body){
+ try{
+  if(!('Notification'in window)||Notification.permission!=='granted'||!('serviceWorker'in navigator))return;
+  const registration=await navigator.serviceWorker.getRegistration();
+  if(registration&&registration.showNotification)await registration.showNotification(title,{body});
+ }catch(_){}
+}
 function socialMessage(message,isError=false){const el=$('friendSearchResult');if(el){el.textContent=message||'';el.style.color=isError?'var(--dng)':'var(--mut)'}}
 let socialPollTimer=null,socialChannelsStarting=false;
 function stopSocialChannels(){if(socialPollTimer){clearInterval(socialPollTimer);socialPollTimer=null}if(presenceChannel){const ch=presenceChannel;presenceChannel=null;sbClient.removeChannel(ch)}if(socialDbChannel){const ch=socialDbChannel;socialDbChannel=null;sbClient.removeChannel(ch)}socialPresence={}}
@@ -696,13 +703,13 @@ async function refreshSocialData(){
    if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
     lastChallengeNotice=c.id;
     const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';
-    if('Notification'in window&&Notification.permission==='granted')new Notification('Chess challenge',{body:from+' challenged you ('+c.time_control+').'});
-    else socialMessage(from+' sent you a chess challenge. Open Friends to respond.');
+    socialMessage(from+' sent you a chess challenge. Open Friends to respond.');
+    await showSocialNotification('Chess challenge',from+' challenged you ('+c.time_control+').');
    }
    if(c.sender_id===uid&&c.status==='accepted'&&previousChallenges.get(c.id)==='pending'){
     const who=socialUsername(c.recipient_id);
     socialMessage(who+' accepted your chess challenge.');
-    if('Notification'in window&&Notification.permission==='granted')new Notification('Challenge accepted',{body:who+' accepted your challenge.'});
+    await showSocialNotification('Challenge accepted',who+' accepted your challenge.');
    }
   }
   socialFriends=rows.filter(x=>x.status==='accepted');socialIncoming=rows.filter(x=>x.status==='pending'&&x.addressee_id===uid);socialOutgoing=rows.filter(x=>x.status==='pending'&&x.requester_id===uid);

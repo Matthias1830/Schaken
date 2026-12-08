@@ -82,7 +82,15 @@ textarea,.card input{width:100%;background:var(--bg)}
 #note,#offer{display:none;flex-direction:column;gap:6px;padding:10px 12px;margin-bottom:10px;background:var(--card);border:1px solid var(--acc);border-radius:12px}
 #offer{flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px}
 
-.profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.friend-add{display:flex;gap:8px;margin:10px 0}.friend-add input{flex:1;min-width:0;background:var(--bg)}
+.friend-message{font-size:13px;color:var(--mut);margin:6px 0}.friend-section{margin-top:16px}
+.friend-section h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 8px}
+.friend-row{display:flex;align-items:center;gap:9px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.friend-row:last-child{border-bottom:0}.friend-dot{width:10px;height:10px;border-radius:50%;background:#a0a0a0;flex:none}
+.friend-dot.online{background:#2eae59}.friend-name{font-weight:650;flex:1;min-width:100px}
+.friend-state{font-size:12px;color:var(--mut)}.friend-row button{padding:6px 9px;font-size:12px}
+.friend-profile{margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.friend-profile h3{margin:0 0 8px}.profile-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
 .profile-grid label{display:flex;flex-direction:column;gap:5px;font-size:13px;color:var(--mut)}
 .profile-grid input,.profile-grid select{width:100%;background:var(--bg)}
 #gameHistoryList{display:flex;flex-direction:column;gap:8px}
@@ -107,7 +115,9 @@ textarea,.card input{width:100%;background:var(--bg)}
 <div class="card page-card" id="onlineCard" data-page="online" hidden><h2>Play online with a friend</h2><ol class="steps"><li>Press <b>Create game</b> and share your short code.</li><li>Your friend enters that code and presses <b>Join game</b>.</li><li>You will connect automatically when they join.</li></ol><div class="bar" style="margin-top:0"><button id="mk" class="pri">Create game</button><button id="jn">Join game</button><button id="cc">Copy my code</button><button id="copyInvite" hidden>Copy invite link</button><button id="shareInvite" hidden>Share invite</button></div><textarea id="mine" rows="2" readonly placeholder="Your short invitation code appears here"></textarea><div id="net" style="font-weight:bold;margin-top:6px">Not connected</div></div>
 <div class="card page-card" id="chatCard" data-page="chat" hidden><h2>Chat</h2><div id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"><div class="chat-empty">Messages with your opponent will appear here.</div></div><div class="bar" style="margin:7px 0"><button id="clearChat" type="button">Clear chat</button></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Write a chat message"><button class="pri" type="submit">Send</button></form><div class="chat-foot" id="chatStatus">Connect to a friend to chat live.</div></div>
 <div class="card page-card" id="friendsCard" data-page="friends" hidden><h2>Friends</h2>
-<div id="frl" style="font-size:14px"></div></div>
+<div class="friend-add"><input id="friendSearch" maxlength="20" placeholder="Search by username" aria-label="Search by username"><button type="button" class="pri" id="friendSearchBtn">Find player</button></div>
+<div id="friendSearchResult" class="friend-message" role="status"></div>
+<div id="friendRequests"></div><div id="friendList"></div><div id="friendProfile" class="friend-profile" hidden></div><div id="frl" hidden></div></div>
 <div class="card page-card" id="movesCard" data-page="moves" hidden><h2>Moves</h2><div id="moves"><table><thead><tr><th>#</th><th>White</th><th>Black</th></tr></thead><tbody id="mb"></tbody></table></div></div>
 
 
@@ -568,6 +578,101 @@ function initSupabaseAccounts(){
  });
 }
 initSupabaseAccounts();
+
+/* Supabase friends and live presence */
+let socialFriends=[],socialIncoming=[],socialOutgoing=[],socialProfiles={},socialPresence={},presenceChannel=null,socialDbChannel=null;
+function socialMessage(message,isError=false){const el=$('friendSearchResult');if(el){el.textContent=message||'';el.style.color=isError?'var(--dng)':'var(--mut)'}}
+function stopSocialChannels(){if(presenceChannel){sbClient.removeChannel(presenceChannel);presenceChannel=null}if(socialDbChannel){sbClient.removeChannel(socialDbChannel);socialDbChannel=null}socialPresence={}}
+async function startSocialChannels(){
+ if(!sbClient||!sbUser)return;
+ if(presenceChannel)await sbClient.removeChannel(presenceChannel);
+ const uid=sbUser.id;
+ presenceChannel=sbClient.channel('chess-online-presence',{config:{presence:{key:uid}}})
+ .on('presence',{event:'sync'},()=>{socialPresence={};const state=presenceChannel.presenceState();for(const entries of Object.values(state))for(const entry of entries||[])if(entry.user_id)socialPresence[entry.user_id]=entry.username||'Player';renderFriends()})
+ .subscribe(async status=>{if(status==='SUBSCRIBED'){let username=sbUser?.user_metadata?.username||'Player';if(socialProfiles[uid]?.username)username=socialProfiles[uid].username;await presenceChannel.track({user_id:uid,username,online_at:new Date().toISOString()})}});
+ socialDbChannel=sbClient.channel('chess-social-updates').on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>refreshSocialData()).subscribe();
+}
+async function refreshSocialData(){
+ if(!sbClient||!sbUser){socialFriends=[];socialIncoming=[];socialOutgoing=[];socialProfiles={};renderFriends();return}
+ const uid=sbUser.id;
+ try{
+  const [sent,received]=await Promise.all([sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('requester_id',uid),sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('addressee_id',uid)]);
+  if(sent.error)throw sent.error;if(received.error)throw received.error;
+  const rows=[...(sent.data||[]),...(received.data||[])];
+  socialFriends=rows.filter(x=>x.status==='accepted');socialIncoming=rows.filter(x=>x.status==='pending'&&x.addressee_id===uid);socialOutgoing=rows.filter(x=>x.status==='pending'&&x.requester_id===uid);
+  const ids=[...new Set(rows.flatMap(x=>[x.requester_id,x.addressee_id]).filter(x=>x!==uid))];socialProfiles={};
+  if(ids.length){const p=await sbClient.from('profiles').select('id,username').in('id',ids);if(p.error)throw p.error;for(const x of p.data||[])socialProfiles[x.id]=x}
+  renderFriends();
+ }catch(e){socialMessage('Could not load friends: '+(e.message||e),true)}
+}
+function socialUsername(id){return socialProfiles[id]?.username||'Player'}
+function renderFriends(){
+ const req=$('friendRequests'),list=$('friendList');if(!req||!list)return;req.innerHTML='';list.innerHTML='';
+ if(!sbUser){req.textContent='Log in from the Profile section to add friends and see who is online.';return}
+ const section=(parent,title)=>{const wrap=document.createElement('section');wrap.className='friend-section';const h=document.createElement('h3');h.textContent=title;wrap.appendChild(h);parent.appendChild(wrap);return wrap};
+ const row=(parent,name,online)=>{const d=document.createElement('div');d.className='friend-row';const dot=document.createElement('span');dot.className='friend-dot'+(online?' online':'');const n=document.createElement('span');n.className='friend-name';n.textContent=name;const state=document.createElement('span');state.className='friend-state';state.textContent=online?'Online':'Offline';d.append(dot,n,state);parent.appendChild(d);return d};
+ if(socialIncoming.length){const sec=section(req,'Friend requests');for(const f of socialIncoming){const d=row(sec,socialUsername(f.requester_id),!!socialPresence[f.requester_id]);const a=document.createElement('button');a.className='pri';a.textContent='Accept';a.onclick=()=>respondFriendRequest(f.requester_id,true);const x=document.createElement('button');x.className='dng';x.textContent='Decline';x.onclick=()=>respondFriendRequest(f.requester_id,false);d.append(a,x)}}
+ if(socialOutgoing.length){const sec=section(req,'Sent requests');for(const f of socialOutgoing){const d=row(sec,socialUsername(f.addressee_id),!!socialPresence[f.addressee_id]);const w=document.createElement('span');w.className='friend-state';w.textContent='Waiting for response';d.appendChild(w)}}
+ if(!socialIncoming.length&&!socialOutgoing.length){const p=document.createElement('p');p.className='friend-message';p.textContent='No pending friend requests.';req.appendChild(p)}
+ const sec=section(list,'Your friends');
+ if(!socialFriends.length){const p=document.createElement('p');p.className='friend-message';p.textContent='No friends yet. Search for someone by their username above.';sec.appendChild(p)}
+ for(const f of socialFriends){const id=f.requester_id===sbUser.id?f.addressee_id:f.requester_id,online=!!socialPresence[id],d=row(sec,socialUsername(id),online);
+  const view=document.createElement('button');view.textContent='Profile';view.onclick=()=>openFriendProfile(id);
+  const challenge=document.createElement('button');challenge.textContent='Challenge';challenge.onclick=()=>createFriendChallenge(id);
+  const remove=document.createElement('button');remove.className='dng';remove.textContent='Remove';remove.onclick=()=>removeFriend(id);d.append(view,challenge,remove)
+ }
+ if($('af'))$('af').style.display='none';
+ if($('note')&&typeof showNote==='function'){showNote();if($('af'))$('af').style.display='none'}
+}
+async function searchFriend(){
+ if(!sbUser){socialMessage('Log in from the Profile section first.',true);return}
+ const username=$('friendSearch').value.trim();if(!/^[A-Za-z0-9_]{3,20}$/.test(username)){socialMessage('Enter a username (3–20 letters, numbers or underscores).',true);return}
+ socialMessage('Searching…');
+ try{
+  const result=await sbClient.from('profiles').select('id,username').ilike('username',username).limit(1);if(result.error)throw result.error;
+  const target=result.data?.[0];if(!target){socialMessage('No player found with that username.');return}
+  if(target.id===sbUser.id){socialMessage('That is your own username.');return}
+  const [a,b]=await Promise.all([sbClient.from('friendships').select('requester_id,addressee_id,status').eq('requester_id',sbUser.id).eq('addressee_id',target.id).maybeSingle(),sbClient.from('friendships').select('requester_id,addressee_id,status').eq('requester_id',target.id).eq('addressee_id',sbUser.id).maybeSingle()]);
+  if(a.error)throw a.error;if(b.error)throw b.error;
+  if(a.data?.status==='accepted'||b.data?.status==='accepted'){socialMessage(target.username+' is already your friend.');return}
+  if(a.data?.status==='pending'){socialMessage('Friend request already sent to '+target.username+'.');return}
+  if(b.data?.status==='pending'){const accepted=await sbClient.from('friendships').update({status:'accepted'}).eq('requester_id',target.id).eq('addressee_id',sbUser.id).eq('status','pending');if(accepted.error)throw accepted.error;socialMessage('You and '+target.username+' are now friends!')}
+  else{const sent=await sbClient.from('friendships').insert({requester_id:sbUser.id,addressee_id:target.id,status:'pending'});if(sent.error)throw sent.error;socialMessage('Friend request sent to '+target.username+'.')}
+  await refreshSocialData();
+ }catch(e){socialMessage(e.message||'Could not send friend request.',true)}
+}
+async function respondFriendRequest(requesterId,accept){
+ try{if(accept){const r=await sbClient.from('friendships').update({status:'accepted'}).eq('requester_id',requesterId).eq('addressee_id',sbUser.id).eq('status','pending');if(r.error)throw r.error}else{const r=await sbClient.from('friendships').delete().eq('requester_id',requesterId).eq('addressee_id',sbUser.id);if(r.error)throw r.error}await refreshSocialData()}
+ catch(e){socialMessage(e.message||'Could not update friend request.',true)}
+}
+async function removeFriend(friendId){
+ if(!confirm('Remove '+socialUsername(friendId)+' from your friends?'))return;
+ try{const a=await sbClient.from('friendships').delete().eq('requester_id',sbUser.id).eq('addressee_id',friendId);if(a.error)throw a.error;const b=await sbClient.from('friendships').delete().eq('requester_id',friendId).eq('addressee_id',sbUser.id);if(b.error)throw b.error;if($('friendProfile')){$('friendProfile').hidden=true;$('friendProfile').dataset.userId=''}await refreshSocialData()}
+ catch(e){socialMessage(e.message||'Could not remove friend.',true)}
+}
+async function openFriendProfile(friendId){
+ const box=$('friendProfile');if(!box)return;box.hidden=false;box.dataset.userId=friendId;box.textContent='Loading profile…';
+ try{const p=await sbClient.from('profiles').select('id,username,created_at').eq('id',friendId).maybeSingle();if(p.error)throw p.error;box.innerHTML='';
+  const h=document.createElement('h3');h.textContent=p.data?.username||'Player';const state=document.createElement('p');state.className='friend-message';state.textContent=socialPresence[friendId]?'🟢 Online':'⚪ Offline';
+  const stats=document.createElement('p');stats.className='friend-message';stats.textContent='Statistics will be added when completed games are synced to player profiles.';
+  const close=document.createElement('button');close.textContent='Close';close.onclick=()=>{box.hidden=true;box.dataset.userId=''};box.append(h,state,stats,close)
+ }catch(e){box.textContent='Could not load profile: '+(e.message||e)}
+}
+async function createFriendChallenge(friendId){socialMessage('Challenge invitations are the next part of the friend system. '+socialUsername(friendId)+' is '+(socialPresence[friendId]?'online.':'currently offline.'),false)}
+$('friendSearchBtn').addEventListener('click',searchFriend);
+$('friendSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFriend()}});
+const previousSetAccountUser=setAccountUser;
+setAccountUser=async function(user){
+ sbUser=user||null;renderAccount();
+ if(sbUser){await loadAccountProfile(sbUser);await refreshSocialData();await startSocialChannels()}
+ else{stopSocialChannels();socialFriends=[];socialIncoming=[];socialOutgoing=[];socialProfiles={};renderFriends();accountMessage('You are logged out. Log in to access your online friends.')}
+};
+sbClient.auth.onAuthStateChange((event,session)=>{
+ sbUser=session?.user||null;renderAccount();
+ if(sbUser)queueMicrotask(async()=>{await loadAccountProfile(sbUser);await refreshSocialData();await startSocialChannels()});
+ else{stopSocialChannels();socialFriends=[];socialIncoming=[];socialOutgoing=[];socialProfiles={};renderFriends()}
+});
+
 
 </script>
 </body></html>

@@ -611,7 +611,7 @@ async function refreshSocialData(){
   const oldIncoming=new Set(socialChallenges.filter(c=>c.recipient_id===uid&&c.status==='pending').map(c=>c.id));
   socialChallenges=[...(chSent.data||[]),...(chReceived.data||[])];
   for(const c of socialChallenges){
-   if(c.sender_id===uid&&c.status==='accepted'&&c.recipient_peer_id)await joinAcceptedChallenge(c);
+   if(c.sender_id===uid&&c.status==='accepted'&&c.recipient_peer_id&&previousChallenges.get(c.id)==='pending')await joinAcceptedChallenge(c);
    if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
     lastChallengeNotice=c.id;
     const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';
@@ -689,7 +689,7 @@ async function openFriendProfile(friendId){
   const close=document.createElement('button');close.textContent='Close';close.onclick=()=>{box.hidden=true;box.dataset.userId=''};box.append(h,state,stats,close)
  }catch(e){box.textContent='Could not load profile: '+(e.message||e)}
 }
-function currentTimeControl(){const mins=base?Math.round(base/60000):10,seconds=Math.round(inc/1000);return mins+'+'+seconds}
+function currentTimeControl(){const mins=Math.round(base/60000),seconds=Math.round(inc/1000);return base?mins+'+'+seconds:'No clock'}
 async function createFriendChallenge(friendId){
  if(!sbUser){socialMessage('Log in first.',true);return}
  try{const r=await sbClient.from('challenges').insert({sender_id:sbUser.id,recipient_id:friendId,status:'pending',time_control:currentTimeControl(),base_ms:base,increment_ms:inc});if(r.error)throw r.error;socialMessage('Challenge sent to '+socialUsername(friendId)+'. It will stay pending until they respond.');await refreshSocialData()}

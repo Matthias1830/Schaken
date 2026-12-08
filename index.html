@@ -655,9 +655,13 @@ initSupabaseAccounts();
 /* Supabase friends and live presence */
 
 function socialMessage(message,isError=false){const el=$('friendSearchResult');if(el){el.textContent=message||'';el.style.color=isError?'var(--dng)':'var(--mut)'}}
-function stopSocialChannels(){if(presenceChannel){sbClient.removeChannel(presenceChannel);presenceChannel=null}if(socialDbChannel){sbClient.removeChannel(socialDbChannel);socialDbChannel=null}socialPresence={}}
+let socialPollTimer=null;
+function stopSocialChannels(){if(socialPollTimer){clearInterval(socialPollTimer);socialPollTimer=null}if(presenceChannel){sbClient.removeChannel(presenceChannel);presenceChannel=null}if(socialDbChannel){sbClient.removeChannel(socialDbChannel);socialDbChannel=null}socialPresence={}}
 async function startSocialChannels(){
  if(!sbClient||!sbUser)return;
+ if(socialPollTimer)clearInterval(socialPollTimer);
+ socialPollTimer=setInterval(()=>{if(sbUser&&document.visibilityState==='visible')refreshSocialData()},3000);
+ if(!window.socialVisibilityListener){window.socialVisibilityListener=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sbUser)refreshSocialData()})}
  if(presenceChannel)await sbClient.removeChannel(presenceChannel);
  const uid=sbUser.id;
  presenceChannel=sbClient.channel('chess-online-presence',{config:{presence:{key:uid}}})

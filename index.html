@@ -809,20 +809,31 @@ async function respondChallenge(id,status){
   showPage('home');closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
   base=gameBase;inc=gameInc;resetClocks();render();note('Challenge accepted. Creating the game room…');
   const room=new Peer();peerClient=room;let roomReady=false;
+  const roomTimer=setTimeout(()=>{
+   if(!roomReady){
+    const msg='PeerJS did not finish creating the game room. Check your connection and try accepting a new challenge.';
+    note(msg);socialMessage(msg,true);
+   }
+  },15000);
   room.on('open',async peerId=>{
    try{
-    roomReady=true;room.on('connection',wirePeerConnection);room.on('error',peerError);
+    roomReady=true;clearTimeout(roomTimer);
+    note('Game room created. Waiting for your friend to connect…');
+    room.on('connection',wirePeerConnection);room.on('error',peerError);
     const r=await sbClient.from('challenges').update({recipient_peer_id:peerId}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','accepted').select('id,status,recipient_peer_id').maybeSingle();
     if(r.error)throw r.error;
     if(!r.data||!r.data.recipient_peer_id)throw new Error('Your acceptance was saved, but the game room ID could not be saved. Check the challenges table update policy.');
     socialMessage('Challenge accepted! Connecting you to your friend…');note('Waiting for your friend to connect…');await refreshSocialData();
-   }catch(e){try{room.destroy()}catch(_){}peerClient=null;socialMessage(e.message||'Could not start the game.',true)}
+   }catch(e){const msg=e.message||'Could not start the game.';note(msg);socialMessage(msg,true)}
   });
   room.on('error',async e=>{
-   socialMessage('Could not create the game room: '+(e.message||'PeerJS error'),true);
-   if(!roomReady){
-    try{await sbClient.from('challenges').update({status:'pending',recipient_peer_id:null}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','accepted');await refreshSocialData()}catch(_){}
-   }
+   clearTimeout(roomTimer);
+   const msg='Could not create the game room: '+(e.message||'PeerJS error');
+   note(msg);socialMessage(msg,true);
+  });
+  room.on('disconnected',()=>{
+   const msg='The game-room connection service disconnected. Refresh and accept a new challenge.';
+   note(msg);socialMessage(msg,true);
   });
  }catch(e){const msg=e.message||'Could not accept challenge.';socialMessage(msg,true);note('Could not accept challenge: '+msg)}
 }

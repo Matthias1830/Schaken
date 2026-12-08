@@ -681,7 +681,7 @@ async function refreshSocialData(){
   const oldIncoming=new Set(socialChallenges.filter(c=>c.recipient_id===uid&&c.status==='pending').map(c=>c.id));
   socialChallenges=[...(chSent.data||[]),...(chReceived.data||[])];
   for(const c of socialChallenges){
-   if(c.sender_id===uid&&c.status==='accepted'&&c.recipient_peer_id&&previousChallenges.get(c.id)==='pending')await joinAcceptedChallenge(c);
+   if(c.sender_id===uid&&c.status==='accepted'&&c.recipient_peer_id&&!startedChallengeIds.has(c.id)&&Number.isFinite(Date.parse(c.created_at))&&(Date.now()-Date.parse(c.created_at))<15*60*1000)await joinAcceptedChallenge(c);
    if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
     lastChallengeNotice=c.id;
     const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';

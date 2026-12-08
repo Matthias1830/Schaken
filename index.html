@@ -788,18 +788,28 @@ async function respondChallenge(id,status){
   if(!challenge)throw new Error('Challenge not found. Refresh and try again.');
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
   showPage('home');closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
-  base=gameBase;inc=gameInc;resetClocks();render();note('Preparing your game room…');
-  const room=new Peer();peerClient=room;
+  base=gameBase;inc=gameInc;resetClocks();render();note('Accepting challenge…');
+  // Save acceptance before creating the PeerJS room. The sender will wait for recipient_peer_id.
+  const accepted=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:null}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending').select('id,status').maybeSingle();
+  if(accepted.error)throw accepted.error;
+  if(!accepted.data||accepted.data.status!=='accepted')throw new Error('Supabase did not save your acceptance. Check the challenges table update policy and try again.');
+  await refreshSocialData();
+  const room=new Peer();peerClient=room;let roomReady=false;
   room.on('open',async peerId=>{
    try{
-    room.on('connection',wirePeerConnection);room.on('error',peerError);
-    const r=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:peerId}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending').select('id,status,recipient_peer_id').maybeSingle();
+    roomReady=true;room.on('connection',wirePeerConnection);room.on('error',peerError);
+    const r=await sbClient.from('challenges').update({recipient_peer_id:peerId}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','accepted').select('id,status,recipient_peer_id').maybeSingle();
     if(r.error)throw r.error;
-    if(!r.data||r.data.status!=='accepted'||!r.data.recipient_peer_id)throw new Error('Supabase did not save the accepted challenge. Check the challenges table update policy and try again.');
+    if(!r.data||!r.data.recipient_peer_id)throw new Error('Your acceptance was saved, but the game room ID could not be saved. Check the challenges table update policy.');
     socialMessage('Challenge accepted! Connecting you to your friend…');note('Waiting for your friend to connect…');await refreshSocialData();
    }catch(e){try{room.destroy()}catch(_){}peerClient=null;socialMessage(e.message||'Could not start the game.',true)}
   });
-  room.on('error',e=>{socialMessage('Could not create the game room: '+(e.message||'PeerJS error'),true)});
+  room.on('error',async e=>{
+   socialMessage('Could not create the game room: '+(e.message||'PeerJS error'),true);
+   if(!roomReady){
+    try{await sbClient.from('challenges').update({status:'pending',recipient_peer_id:null}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','accepted');await refreshSocialData()}catch(_){}
+   }
+  });
  }catch(e){socialMessage(e.message||'Could not accept challenge.',true)}
 }
 async function joinAcceptedChallenge(c){

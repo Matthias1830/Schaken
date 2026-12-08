@@ -465,10 +465,12 @@ try{
 }
 $('saveProfile').onclick=()=>{saveProfile();if(!$('wn').value&&!$('bn').value)assignPlayers()};
 $('profileName').onchange=$('opponentName').onchange=()=>{saveProfile()};
-$('swapColors').onclick=()=>{if(gameStarted||hist.length||run)return;const w=$('wn').value;$('wn').value=$('bn').value;$('bn').value=w;if(dc&&dc.open&&myColor){myColor=opp(myColor);flip=myColor==='b';send({t:'swap',wn:$('wn').value,bn:$('bn').value});send({t:'hi',id:ME,name:profileName,color:myColor})}renderPlayers();save();render()};
+$('swapColors').onclick=()=>{if(gameStarted||hist.length||run)return;const w=$('wn').value;$('wn').value=$('bn').value;$('bn').value=w;if(dc&&dc.open&&myColor){myColor=opp(myColor);flip=myColor==='b';send({t:'swap',wn:$('wn').value,bn:$('bn').value});send({t:'hi',id:ME,name:profileName,color:myColor})}else{flip=!flip}renderPlayers();save();render()};
 window.startSavedReview=startReview;$('exitReview').onclick=exitReview;$('reviewStart').onclick=()=>reviewAt(0);$('reviewPrev').onclick=()=>reviewAt(reviewPly-1);$('reviewNext').onclick=()=>reviewAt(reviewPly+1);$('reviewEnd').onclick=()=>reviewAt(hist.length);
 $('profileName').value=profileName;$('opponentName').value=opponentName;showSavedGames();
 if(!localStorage.getItem(KEY)){assignPlayers()}else if(!$('wn').value&&!$('bn').value){assignPlayers()}
 render();
+// Warm up Stockfish in the background so the first game review does not wait for the engine download and WASM startup.
+window.addEventListener('load',()=>{const warm=()=>{if(!reviewing)startStockfish()};if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:5000});else setTimeout(warm,2500)},{once:true});
 </script>
 </body></html>

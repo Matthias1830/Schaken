@@ -788,8 +788,9 @@ async function respondChallenge(id,status){
   room.on('open',async peerId=>{
    try{
     room.on('connection',wirePeerConnection);room.on('error',peerError);
-    const r=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:peerId}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending');
+    const r=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:peerId}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending').select('id,status,recipient_peer_id').maybeSingle();
     if(r.error)throw r.error;
+    if(!r.data||r.data.status!=='accepted'||!r.data.recipient_peer_id)throw new Error('Supabase did not save the accepted challenge. Check the challenges table update policy and try again.');
     socialMessage('Challenge accepted! Connecting you to your friend…');note('Waiting for your friend to connect…');await refreshSocialData();
    }catch(e){try{room.destroy()}catch(_){}peerClient=null;socialMessage(e.message||'Could not start the game.',true)}
   });

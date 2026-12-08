@@ -190,6 +190,7 @@ r=L.filter(m=>norm(san(s,m,L)).toLowerCase()==t.toLowerCase());return r.length==
 const $=id=>document.getElementById(id);
 let sbClient=null,sbUser=null;
 let socialFriends=[],socialIncoming=[],socialOutgoing=[],socialChallenges=[],socialProfiles={},socialPresence={},presenceChannel=null,socialDbChannel=null,lastChallengeNotice="";
+const startedChallengeIds=new Set();
 const ME=(()=>{try{let v=localStorage.getItem('chess_me');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('chess_me',v)}return v}catch(e){return'x'+Math.random()}})();
 let friends={},lastScored='';try{friends=JSON.parse(localStorage.getItem('chess_fr')||'{}');lastScored=localStorage.getItem('chess_ls')||''}catch(e){}
 function saveFr(){try{localStorage.setItem('chess_fr',JSON.stringify(friends))}catch(e){}}
@@ -601,8 +602,8 @@ async function refreshSocialData(){
   const [sent,received,chSent,chReceived]=await Promise.all([
    sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('requester_id',uid),
    sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('addressee_id',uid),
-   sbClient.from('challenges').select('id,sender_id,recipient_id,status,time_control,created_at,expires_at').eq('sender_id',uid),
-   sbClient.from('challenges').select('id,sender_id,recipient_id,status,time_control,created_at,expires_at').eq('recipient_id',uid)
+   sbClient.from('challenges').select('id,sender_id,recipient_id,status,time_control,base_ms,increment_ms,recipient_peer_id,created_at,expires_at').eq('sender_id',uid),
+   sbClient.from('challenges').select('id,sender_id,recipient_id,status,time_control,base_ms,increment_ms,recipient_peer_id,created_at,expires_at').eq('recipient_id',uid)
   ]);
   if(sent.error)throw sent.error;if(received.error)throw received.error;if(chSent.error)throw chSent.error;if(chReceived.error)throw chReceived.error;
   const rows=[...(sent.data||[]),...(received.data||[])];
@@ -610,6 +611,7 @@ async function refreshSocialData(){
   const oldIncoming=new Set(socialChallenges.filter(c=>c.recipient_id===uid&&c.status==='pending').map(c=>c.id));
   socialChallenges=[...(chSent.data||[]),...(chReceived.data||[])];
   for(const c of socialChallenges){
+   if(c.sender_id===uid&&c.status==='accepted'&&c.recipient_peer_id)await joinAcceptedChallenge(c);
    if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
     lastChallengeNotice=c.id;
     const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';
@@ -690,12 +692,41 @@ async function openFriendProfile(friendId){
 function currentTimeControl(){const mins=base?Math.round(base/60000):10,seconds=Math.round(inc/1000);return mins+'+'+seconds}
 async function createFriendChallenge(friendId){
  if(!sbUser){socialMessage('Log in first.',true);return}
- try{const r=await sbClient.from('challenges').insert({sender_id:sbUser.id,recipient_id:friendId,status:'pending',time_control:currentTimeControl()});if(r.error)throw r.error;socialMessage('Challenge sent to '+socialUsername(friendId)+'. It will stay pending until they respond.');await refreshSocialData()}
+ try{const r=await sbClient.from('challenges').insert({sender_id:sbUser.id,recipient_id:friendId,status:'pending',time_control:currentTimeControl(),base_ms:base,increment_ms:inc});if(r.error)throw r.error;socialMessage('Challenge sent to '+socialUsername(friendId)+'. It will stay pending until they respond.');await refreshSocialData()}
  catch(e){socialMessage(e.message||'Could not send challenge.',true)}
 }
 async function respondChallenge(id,status){
- try{const r=await sbClient.from('challenges').update({status}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending');if(r.error)throw r.error;socialMessage(status==='accepted'?'Challenge accepted. The sender has been notified.':'Challenge declined.');await refreshSocialData()}
- catch(e){socialMessage(e.message||'Could not respond to challenge.',true)}
+ try{
+  if(status!=='accepted'){
+   const r=await sbClient.from('challenges').update({status}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending');if(r.error)throw r.error;
+   socialMessage('Challenge declined.');await refreshSocialData();return;
+  }
+  const challenge=socialChallenges.find(c=>c.id===id);
+  if(!challenge)throw new Error('Challenge not found. Refresh and try again.');
+  if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
+  closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
+  base=gameBase;inc=gameInc;resetClocks();render();note('Preparing your game room…');
+  const room=new Peer();peerClient=room;
+  room.on('open',async peerId=>{
+   try{
+    room.on('connection',wirePeerConnection);room.on('error',peerError);
+    const r=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:peerId}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending');
+    if(r.error)throw r.error;
+    socialMessage('Challenge accepted! Connecting you to your friend…');note('Waiting for your friend to connect…');await refreshSocialData();
+   }catch(e){try{room.destroy()}catch(_){}peerClient=null;socialMessage(e.message||'Could not start the game.',true)}
+  });
+  room.on('error',e=>{socialMessage('Could not create the game room: '+(e.message||'PeerJS error'),true)});
+ }catch(e){socialMessage(e.message||'Could not accept challenge.',true)}
+}
+async function joinAcceptedChallenge(c){
+ if(!c||!c.recipient_peer_id||startedChallengeIds.has(c.id))return;
+ startedChallengeIds.add(c.id);
+ try{
+  if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
+  base=Number(c.base_ms)||0;inc=Number(c.increment_ms)||0;resetClocks();render();
+  socialMessage('Challenge accepted. Joining '+socialUsername(c.recipient_id)+'…');
+  joinWithCode(c.recipient_peer_id);
+ }catch(e){startedChallengeIds.delete(c.id);socialMessage(e.message||'Could not join the accepted challenge.',true)}
 }
 $('enableFriendNotifications').addEventListener('click',async()=>{
  if(!('Notification'in window)){socialMessage('This browser does not support desktop notifications.');return}

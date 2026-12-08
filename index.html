@@ -106,6 +106,11 @@ textarea,.card input{width:100%;background:var(--bg)}
 <div class="card page-card" id="onlineCard" data-page="online" hidden><h2>Play online with a friend</h2><ol class="steps"><li>Press <b>Create game</b> and share your short code.</li><li>Your friend enters that code and presses <b>Join game</b>.</li><li>You will connect automatically when they join.</li></ol><div class="bar" style="margin-top:0"><button id="mk" class="pri">Create game</button><button id="jn">Join game</button><button id="cc">Copy my code</button><button id="copyInvite" hidden>Copy invite link</button><button id="shareInvite" hidden>Share invite</button></div><textarea id="mine" rows="2" readonly placeholder="Your short invitation code appears here"></textarea><div id="net" style="font-weight:bold;margin-top:6px">Not connected</div></div>
 <div class="card page-card" id="chatCard" data-page="chat" hidden><h2>Chat</h2><div id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"><div class="chat-empty">Messages with your opponent will appear here.</div></div><div class="bar" style="margin:7px 0"><button id="clearChat" type="button">Clear chat</button></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Write a chat message"><button class="pri" type="submit">Send</button></form><div class="chat-foot" id="chatStatus">Connect to a friend to chat live.</div></div>
 <div class="card page-card" id="friendsCard" data-page="friends" hidden><h2>Friends</h2>
+<div id="frl" style="font-size:14px"></div></div>
+<div class="card page-card" id="movesCard" data-page="moves" hidden><h2>Moves</h2><div id="moves"><table><thead><tr><th>#</th><th>White</th><th>Black</th></tr></thead><tbody id="mb"></tbody></table></div></div>
+
+
+<div class="card page-card" id="profileCard" data-page="profile" hidden><h2>Player profile</h2>
 <div id="accountPanel" style="border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px">
  <h3 style="margin:0 0 8px">Online chess account</h3>
  <div id="accountSignedOut">
@@ -117,11 +122,6 @@ textarea,.card input{width:100%;background:var(--bg)}
  <div id="accountSignedIn" hidden><div id="accountIdentity" style="margin-bottom:8px"></div><button type="button" id="accountLogout">Log out</button></div>
  <div id="accountStatus" role="status" aria-live="polite" style="font-size:13px;color:var(--mut);margin-top:8px">Create an account to keep your friends and profile across devices.</div>
 </div>
-<div id="frl" style="font-size:14px"></div></div>
-<div class="card page-card" id="movesCard" data-page="moves" hidden><h2>Moves</h2><div id="moves"><table><thead><tr><th>#</th><th>White</th><th>Black</th></tr></thead><tbody id="mb"></tbody></table></div></div>
-
-
-<div class="card page-card" id="profileCard" data-page="profile" hidden><h2>Player profile</h2>
 <div class="profile-grid">
 <label>Your name<input id="profileName" maxlength="32" autocomplete="nickname" placeholder="Matthias"></label>
 <label>Opponent name<input id="opponentName" maxlength="32" placeholder="Opponent"></label>

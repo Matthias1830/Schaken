@@ -315,30 +315,22 @@ $('mk').onclick=()=>{
   const code='CH'+Array.from({length:7},()=>chars[Math.floor(Math.random()*chars.length)]).join('');
   note('Creating your room…');
   peerClient=new Peer(code);
-  peerClient.on('open',id=>{$('mine').value=id;note('Share this code with your friend. Waiting for them to join…')});
+  peerClient.on('open',id=>{$('mine').value=id;$('copyInvite').hidden=$('shareInvite').hidden=false;note('Your game is ready. Copy or share the invitation link, or send the short code. Waiting for your friend…')});
   peerClient.on('connection',ch=>{wirePeerConnection(ch)});
   peerClient.on('error',peerError);
   peerClient.on('disconnected',()=>note('Disconnected from the connection service. Refresh and create a new game.'));
  }catch(e){note('Could not create a game: '+e.message)}
 };
-$('jn').onclick=()=>{
- try{
-  const entered=prompt('Enter your friend’s invitation code:');
-  if(entered===null)return;
-  const code=entered.trim().toUpperCase().replace(/\s/g,'');
-  if(!code)throw new Error('Enter your friend’s code first.');
-  if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
-  closePeerClient();host=false;$('mine').value='';note('Looking for game '+code+'…');
-  peerClient=new Peer();
-  peerClient.on('open',()=>{const ch=peerClient.connect(code,{reliable:true});wirePeerConnection(ch);ch.on('open',()=>note('Connected!'));ch.on('error',peerError)});
-  peerClient.on('error',peerError);
- }catch(e){note('Could not join: '+e.message)}
-};
+function joinWithCode(code){try{code=String(code||'').trim().toUpperCase().replace(/\s/g,'');if(!code)throw new Error('Enter your friend’s code first.');if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');closePeerClient();host=false;$('mine').value='';note('Looking for game '+code+'…');peerClient=new Peer();peerClient.on('open',()=>{const ch=peerClient.connect(code,{reliable:true});wirePeerConnection(ch);ch.on('open',()=>note('Connected!'));ch.on('error',peerError)});peerClient.on('error',peerError)}catch(e){note('Could not join: '+e.message)}}
+$('jn').onclick=()=>{const entered=prompt('Enter your friend’s invitation code:');if(entered!==null)joinWithCode(entered)};
 $('cc').onclick=async()=>{
  const code=$('mine').value;if(!code)return;
  try{await navigator.clipboard.writeText(code);note('Invitation code copied.')}
  catch(e){$('mine').select();try{document.execCommand('copy');note('Invitation code copied.')}catch(_){note('Select and copy the code above.')}}
 };
+function inviteUrl(){const code=$('mine').value.trim();return code?location.origin+location.pathname+'?join='+encodeURIComponent(code):''}
+async function copyInviteLink(){const url=inviteUrl();if(!url)return;try{await navigator.clipboard.writeText(url);note('Invitation link copied.')}catch(e){const tmp=document.createElement('textarea');tmp.value=url;document.body.appendChild(tmp);tmp.select();try{document.execCommand('copy');note('Invitation link copied.')}catch(_){note('Copy this invitation link: '+url)}tmp.remove()}}
+$('copyInvite').onclick=copyInviteLink;$('shareInvite').onclick=async()=>{const url=inviteUrl();if(!url)return;if(navigator.share){try{await navigator.share({title:'Join my chess game',text:'Play chess with me!',url})}catch(e){if(e.name!=='AbortError')copyInviteLink()}}else copyInviteLink()};
 function tryPre(){if(!pre||!myColor||cur.turn!=myColor||flagged)return;const m=legal(cur).find(x=>x.from==pre.from&&x.to==pre.to&&(!x.promo||x.promo=='Q'));pre=null;if(m)play(m);else render()}
 const xy=i=>[(flip?7-(i&7):(i&7))+.5,(flip?(i>>3):7-(i>>3))+.5],COL={g:'rgba(21,150,70,.85)',r:'rgba(210,50,40,.85)',b:'rgba(40,110,220,.85)',y:'rgba(235,175,25,.9)'};
 function drawSvg(){let h='';for(const k in marks){const[x,y]=xy(+k);h+='<circle cx="'+x+'" cy="'+y+'" r=".45" fill="none" stroke="'+COL[marks[k]]+'" stroke-width=".08"/>'}
@@ -486,5 +478,7 @@ render();
 // Warm up Stockfish in the background so the first game review does not wait for the engine download and WASM startup.
 window.addEventListener('load',()=>{const warm=()=>{if(!reviewing)startStockfish()};if('requestIdleCallback' in window)requestIdleCallback(warm,{timeout:5000});else setTimeout(warm,2500)},{once:true});
 loadOpeningBook();
+showStats();
+const inviteFromUrl=new URLSearchParams(location.search).get('join');if(inviteFromUrl){$('mine').value=inviteFromUrl;joinWithCode(inviteFromUrl)}
 </script>
 </body></html>

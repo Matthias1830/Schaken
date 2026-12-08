@@ -188,6 +188,8 @@ let r=L.filter(m=>norm(san(s,m,L))==t);if(r.length==1)return r[0];
 r=L.filter(m=>norm(san(s,m,L)).toLowerCase()==t.toLowerCase());return r.length==1?r[0]:null}
 //ENDENGINE
 const $=id=>document.getElementById(id);
+let sbClient=null,sbUser=null;
+let socialFriends=[],socialIncoming=[],socialOutgoing=[],socialChallenges=[],socialProfiles={},socialPresence={},presenceChannel=null,socialDbChannel=null,lastChallengeNotice="";
 const ME=(()=>{try{let v=localStorage.getItem('chess_me');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('chess_me',v)}return v}catch(e){return'x'+Math.random()}})();
 let friends={},lastScored='';try{friends=JSON.parse(localStorage.getItem('chess_fr')||'{}');lastScored=localStorage.getItem('chess_ls')||''}catch(e){}
 function saveFr(){try{localStorage.setItem('chess_fr',JSON.stringify(friends))}catch(e){}}
@@ -500,7 +502,7 @@ const inviteFromUrl=new URLSearchParams(location.search).get('join');if(inviteFr
 /* Supabase account connection — persistent player identity */
 const SUPABASE_URL='https://fhjbbojunkhbkbiuoqli.supabase.co';
 const SUPABASE_PUBLISHABLE_KEY='sb_publishable_bXTSI7GflonJfQbqqnAOkw_KSsX5Q0Y';
-let sbClient=null,sbUser=null;
+
 function accountMessage(message,isError=false){
  const el=$('accountStatus');if(!el)return;
  el.textContent=message;el.style.color=isError?'var(--dng)':'var(--mut)';
@@ -580,7 +582,7 @@ function initSupabaseAccounts(){
 initSupabaseAccounts();
 
 /* Supabase friends and live presence */
-let socialFriends=[],socialIncoming=[],socialOutgoing=[],socialChallenges=[],socialProfiles={},socialPresence={},presenceChannel=null,socialDbChannel=null,lastChallengeNotice="";
+
 function socialMessage(message,isError=false){const el=$('friendSearchResult');if(el){el.textContent=message||'';el.style.color=isError?'var(--dng)':'var(--mut)'}}
 function stopSocialChannels(){if(presenceChannel){sbClient.removeChannel(presenceChannel);presenceChannel=null}if(socialDbChannel){sbClient.removeChannel(socialDbChannel);socialDbChannel=null}socialPresence={}}
 async function startSocialChannels(){

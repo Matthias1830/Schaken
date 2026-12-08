@@ -53,6 +53,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .card h2{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--mut);margin:0 0 10px}
 .steps{margin:0 0 12px;padding-left:20px;color:var(--mut);font-size:13.5px}.steps li{margin:4px 0}.steps b{color:var(--fg)}
 #moves{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:10px}
+.board-row{display:flex;gap:8px;align-items:stretch}
+.board-row .bw{flex:1;min-width:0}
+#evalColumn{width:28px;flex:none;display:flex;flex-direction:column;align-items:center;gap:6px}
+#evalColumn[hidden]{display:none}
+#evalScore{font:700 11px/1.2 ui-monospace,monospace;text-align:center;white-space:nowrap}
+#evalTrack{position:relative;flex:1;width:18px;min-height:120px;border-radius:4px;overflow:hidden;background:#262626;border:1px solid var(--line)}
+#evalWhite{position:absolute;bottom:0;left:0;right:0;height:50%;background:#f4f4ed;transition:height .25s}
 table{border-collapse:collapse;width:100%}td,th{padding:5px 10px;border-bottom:1px solid var(--line);text-align:left}
 th{background:var(--acc);color:var(--accfg);position:sticky;top:0;font-size:12px}td:first-child{color:var(--mut);width:36px}
 tr:nth-child(even) td{background:rgba(127,127,100,.08)}
@@ -88,28 +95,27 @@ textarea,.card input{width:100%;background:var(--bg)}
 <div class="wrap">
 <div class="left">
 <div class="names"><input id="wn" placeholder="White player"><input id="bn" placeholder="Black player"></div>
-<div class="bar" style="margin-top:0"><label>Time <select id="tsel"></select></label><label id="ilab">+ <select id="isel"></select></label><span id="cust" hidden><input id="cm" type="number" min="0" step="0.5" aria-label="Minutes"> min + <input id="ci" type="number" min="0" step="1" aria-label="Increment seconds"> s</span><button id="cpause" class="pri">Start</button></div><div class="pl" id="ctop"><div class="who"><div class="nm"><span class="dot"></span><span class="nmt"></span></div><div class="caps"><span class="cp"></span><span class="adv"></span></div></div><b class="tm"></b></div><div class="bw"><div id="board"></div><svg id="ov" viewBox="0 0 8 8"></svg></div><div class="pl" id="cbot"><div class="who"><div class="nm"><span class="dot"></span><span class="nmt"></span></div><div class="caps"><span class="cp"></span><span class="adv"></span></div></div><b class="tm"></b></div>
+<div class="bar" style="margin-top:0"><label>Time <select id="tsel"></select></label><label id="ilab">+ <select id="isel"></select></label><span id="cust" hidden><input id="cm" type="number" min="0" step="0.5" aria-label="Minutes"> min + <input id="ci" type="number" min="0" step="1" aria-label="Increment seconds"> s</span><button id="cpause" class="pri">Start</button></div><div class="pl" id="ctop"><div class="who"><div class="nm"><span class="dot"></span><span class="nmt"></span></div><div class="caps"><span class="cp"></span><span class="adv"></span></div></div><b class="tm"></b></div><div class="board-row"><div id="evalColumn" hidden><div id="evalScore">+0.0</div><div id="evalTrack"><div id="evalWhite"></div></div></div><div class="bw"><div id="board"></div><svg id="ov" viewBox="0 0 8 8"></svg></div></div><div class="bar" style="margin:8px 0 12px"><button id="swapColors">Swap colours</button></div><div class="pl" id="cbot"><div class="who"><div class="nm"><span class="dot"></span><span class="nmt"></span></div><div class="caps"><span class="cp"></span><span class="adv"></span></div></div><b class="tm"></b></div>
 <div id="promo"></div><div id="offer"></div><div id="note"></div><div id="reviewBar" hidden><b id="reviewLabel">Game review</b><button id="reviewStart">|◀</button><button id="reviewPrev">◀</button><button id="reviewNext">▶</button><button id="reviewEnd">▶|</button><button id="exitReview">Exit review</button></div>
 <div class="bar"><div id="status"></div>
-<button id="undo">Undo</button><button id="new">New game</button><button id="flip">Flip board</button><button id="dm">Draw: off</button><button id="dc">Clear drawings</button><button id="rs" class="dng">Resign</button><button id="dr">Offer draw</button><button id="af" class="pri" style="display:none">Add friend</button><button id="rm" class="pri" style="display:none">Rematch</button><button id="leave" class="dng" style="display:none">Leave game</button></div>
+<button id="new">New game</button><button id="flip">Flip board</button><button id="dm">Draw: off</button><button id="dc">Clear drawings</button><button id="rs" class="dng">Resign</button><button id="dr">Offer draw</button><button id="af" class="pri" style="display:none">Add friend</button><button id="rm" class="pri" style="display:none">Rematch</button><button id="leave" class="dng" style="display:none">Leave game</button></div>
 </div>
 <div class="right">
 <div class="card"><h2>Play online with a friend</h2><ol class="steps"><li>Press <b>Create game</b> and share your short code.</li><li>Your friend enters that code and presses <b>Join game</b>.</li><li>You will connect automatically when they join.</li></ol><div class="bar" style="margin-top:0"><button id="mk" class="pri">Create game</button><button id="jn">Join game</button><button id="cc">Copy my code</button></div><textarea id="mine" rows="2" readonly placeholder="Your short invitation code appears here"></textarea><div id="net" style="font-weight:bold;margin-top:6px">Not connected</div></div>
-<div class="card" id="chatCard"><h2>Chat</h2><div id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"><div class="chat-empty">Messages with your opponent will appear here.</div></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Write a chat message"><button class="pri" type="submit">Send</button></form><div class="chat-foot" id="chatStatus">Connect to a friend to chat live.</div></div>
+<div class="card" id="chatCard"><h2>Chat</h2><div id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"><div class="chat-empty">Messages with your opponent will appear here.</div></div><div class="bar" style="margin:7px 0"><button id="clearChat" type="button">Clear chat</button></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Write a chat message"><button class="pri" type="submit">Send</button></form><div class="chat-foot" id="chatStatus">Connect to a friend to chat live.</div></div>
 <div class="card"><h2>Friends</h2><div id="frl" style="font-size:14px"></div></div>
 <div class="card"><h2>Moves</h2><div id="moves"><table><thead><tr><th>#</th><th>White</th><th>Black</th></tr></thead><tbody id="mb"></tbody></table></div></div>
-<div class="card compact-moves"><h2>Moves &amp; game text</h2><input id="mi" placeholder="Enter a move (e.g. e4, Nf3, O-O)" autocomplete="off" autocapitalize="off"><div id="merr" style="color:#c0392b;font-size:13px;min-height:16px"></div><textarea id="pgn" rows="2" aria-label="Game text" placeholder="Game notation (PGN)"></textarea><div class="bar" style="margin:7px 0 0"><button id="copy">Copy</button><button id="load">Load moves</button></div></div>
+<div hidden><input id="mi"><div id="merr"></div><textarea id="pgn"></textarea><textarea id="gh"></textarea></div>
 </div>
 <div class="left" style="flex-basis:100%;max-width:none">
 <div hidden><textarea id="cw"></textarea><textarea id="cb"></textarea></div>
-<div class="card"><h2>Game history</h2><textarea id="gh" rows="3" placeholder="Write down your results or notes here"></textarea></div>
 <div class="card"><h2>Player profile</h2>
 <div class="profile-grid">
 <label>Your name<input id="profileName" maxlength="32" autocomplete="nickname" placeholder="Matthias"></label>
 <label>Opponent name<input id="opponentName" maxlength="32" placeholder="Opponent"></label>
-<label>Your preferred colour<select id="colorChoice"><option value="random">Random each game</option><option value="w">White</option><option value="b">Black</option></select></label>
+
 </div>
-<div class="bar" style="margin-bottom:0"><button id="saveProfile" class="pri">Save profile</button><button id="swapColors">Swap colours</button></div>
+<div class="bar" style="margin-bottom:0"><button id="saveProfile" class="pri">Save profile</button></div>
 <div id="profileStatus" style="font-size:13px;color:var(--mut);margin-top:6px">Saved on this device.</div>
 </div>
 <div class="card"><h2>Finished games</h2><div id="gameHistoryList"><span style="color:var(--mut);font-size:13px">Your finished games will appear here.</span></div></div>
@@ -167,7 +173,7 @@ const $=id=>document.getElementById(id);
 const ME=(()=>{try{let v=localStorage.getItem('chess_me');if(!v){v=Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem('chess_me',v)}return v}catch(e){return'x'+Math.random()}})();
 let friends={},lastScored='';try{friends=JSON.parse(localStorage.getItem('chess_fr')||'{}');lastScored=localStorage.getItem('chess_ls')||''}catch(e){}
 function saveFr(){try{localStorage.setItem('chess_fr',JSON.stringify(friends))}catch(e){}}
-let cur=init(),hist=[],sel=-1,flip=false,pend=null,base=600000,inc=0,T={w:600000,b:600000},run=false,last=0,flagged='',applying=false,dc=null,myColor='',host=false,lastKey='',pre=null,drawMode=false,ds=-1,marks={},arrows={},peer=null,iWant=false,peerWants=false,ended='',offerIn=false,offerOut=false,dragFrom=-1,dragging=false,ghost=null,sx=0,sy=0,suppress=false,rmIn=false,rmOut=false;
+let cur=init(),hist=[],sel=-1,flip=false,pend=null,base=600000,inc=0,T={w:600000,b:600000},run=false,last=0,flagged='',applying=false,dc=null,myColor='',host=false,lastKey='',pre=null,drawMode=false,ds=-1,marks={},arrows={},peer=null,iWant=false,peerWants=false,ended='',offerIn=false,offerOut=false,dragFrom=-1,dragging=false,ghost=null,sx=0,sy=0,suppress=false,rmIn=false,rmOut=false,gameStarted=false,chatOpponentId='';
 const KEY='chess_sheet_v1';
 const CHAT_KEY='chess_chat_v1';
 let chatMessages=[];
@@ -178,22 +184,28 @@ function playChatSound(){try{const AC=window.AudioContext||window.webkitAudioCon
 function addChatMessage(m,notify){if(!m||typeof m.text!=='string'||!m.text.trim())return;const id=m.id||String(m.time||Date.now())+'-'+m.text.slice(0,12);if(chatMessages.some(x=>x.id===id))return;chatMessages.push({id,text:m.text.slice(0,500),name:String(m.name||'Opponent').slice(0,40),time:Number(m.time)||Date.now(),mine:!!m.mine});chatMessages=chatMessages.slice(-120);saveChat();renderChat();if(notify)playChatSound()}
 
 let reviewing=false,reviewBackup=null,reviewPly=0,lastSavedGameKey='';
-let profileName='Matthias',opponentName='Opponent',colorChoice='random';
-function readProfile(){try{const p=JSON.parse(localStorage.getItem('chess_profile_v1')||'{}');profileName=p.name||'Matthias';opponentName=p.opponent||'Opponent';colorChoice=p.color||'random'}catch(e){}}
-function saveProfile(){profileName=$('profileName').value.trim()||'Matthias';opponentName=$('opponentName').value.trim()||'Opponent';colorChoice=$('colorChoice').value||'random';$('profileName').value=profileName;$('opponentName').value=opponentName;try{localStorage.setItem('chess_profile_v1',JSON.stringify({name:profileName,opponent:opponentName,color:colorChoice}))}catch(e){}$('profileStatus').textContent='Profile saved on this device.';}
-function assignPlayers(){let side=colorChoice;if(side==='random')side=Math.random()<.5?'w':'b';$('wn').value=side==='w'?profileName:opponentName;$('bn').value=side==='b'?profileName:opponentName;save();renderPlayers();}
+let profileName='Matthias',opponentName='Opponent';
+let sfWorker=null,sfReady=false,sfLoading=false;
+function positionFen(p){let rows=[];for(let r=7;r>=0;r--){let row='',empty=0;for(let f=0;f<8;f++){const q=p.b[r*8+f];if(!q){empty++;continue}if(empty){row+=empty;empty=0}row+=q[0]==='w'?q[1]:q[1].toLowerCase()}if(empty)row+=empty;rows.push(row)}const rights=['wK','wQ','bK','bQ'].filter(k=>p.c[k]).map(k=>({wK:'K',wQ:'Q',bK:'k',bQ:'q'}[k])).join('')||'-';return rows.join('/')+' '+p.turn+' '+rights+' '+(p.ep<0?'-':sqn(p.ep))+' '+p.half+' '+p.full}
+function updateEval(score,mate){const cp=Math.max(-3000,Math.min(3000,score));const pct=100/(1+Math.exp(-cp/400));$('evalWhite').style.height=pct+'%';$('evalScore').textContent=mate!==null?(mate>0?'M'+mate:'−M'+Math.abs(mate)):(score>0?'+':'')+(score/100).toFixed(1)}
+function startStockfish(){if(sfWorker||sfLoading)return;sfLoading=true;$('evalScore').textContent='Loading…';try{sfWorker=new Worker('https://cdn.jsdelivr.net/npm/stockfish@19.0.1/stockfish-19-lite-single.js');sfWorker.onmessage=e=>{const line=String(e.data||'');if(line==='uciok'){sfReady=true;sfLoading=false;if(reviewing)evaluateReviewPosition();return}const m=line.match(/\bscore (cp|mate) (-?\d+)/);if(m&&reviewing){let v=+m[2],mate=null;if(m[1]==='mate'){mate=cur.turn==='w'?v:-v;updateEval(0,mate)}else{if(cur.turn==='b')v=-v;updateEval(v,null)}}};sfWorker.onerror=()=>{$('evalScore').textContent='Engine unavailable';sfLoading=false};sfWorker.postMessage('uci')}catch(e){$('evalScore').textContent='Engine unavailable';sfLoading=false}}
+function evaluateReviewPosition(){if(!reviewing)return;$('evalColumn').hidden=false;if(!sfWorker){startStockfish();return}if(!sfReady){$('evalScore').textContent='Loading…';return}sfWorker.postMessage('stop');sfWorker.postMessage('position fen '+positionFen(cur));sfWorker.postMessage('go depth 14')}
+function stopReviewEngine(){if(sfWorker)sfWorker.postMessage('stop');$('evalColumn').hidden=true}
+function readProfile(){try{const p=JSON.parse(localStorage.getItem('chess_profile_v1')||'{}');profileName=p.name||'Matthias';opponentName=p.opponent||'Opponent'}catch(e){}}
+function saveProfile(){profileName=$('profileName').value.trim()||'Matthias';opponentName=$('opponentName').value.trim()||'Opponent';$('profileName').value=profileName;$('opponentName').value=opponentName;try{localStorage.setItem('chess_profile_v1',JSON.stringify({name:profileName,opponent:opponentName}))}catch(e){}$('profileStatus').textContent='Profile saved on this device.';}
+function assignPlayers(){const side=Math.random()<.5?'w':'b';$('wn').value=side==='w'?profileName:opponentName;$('bn').value=side==='b'?profileName:opponentName;save();renderPlayers();}
 function showSavedGames(){const box=$('gameHistoryList');if(!box)return;let games=[];try{games=JSON.parse(localStorage.getItem('chess_finished_v1')||'[]')}catch(e){}box.innerHTML='';if(!games.length){box.textContent='Your finished games will appear here.';box.style.color='var(--mut)';return}box.style.color='var(--fg)';for(const g of games){const item=document.createElement('div');item.className='history-item';const info=document.createElement('div');const strong=document.createElement('b');strong.textContent=(g.result||'Game')+' vs '+(g.opponent||'Opponent');const small=document.createElement('small');small.textContent=new Date(g.date).toLocaleString()+' · '+(g.moves||0)+' moves';info.append(strong,small);const btn=document.createElement('button');btn.textContent='Review';btn.onclick=()=>startReview(g);item.append(info,btn);box.appendChild(item)}}
 function recordCompletedGame(){if(reviewing||!hist.length)return;const L=legal(cur);let winner=null,draw=false;if(ended==='dr'||(!L.length&&!inCheck(cur))){draw=true}else if(ended==='wr'||ended==='br'){winner=ended[0]==='w'?'b':'w'}else if(flagged){winner=opp(flagged)}else if(!L.length&&inCheck(cur)){winner=opp(cur.turn)}else return;const me=($('wn').value.trim()===profileName?'w':$('bn').value.trim()===profileName?'b':'w');const result=draw?'Draw':winner===me?'Win':'Loss';const key=hist.map(h=>h.san).join(' ')+'|'+result+'|'+($('wn').value+'|'+$('bn').value);if(key===lastSavedGameKey)return;lastSavedGameKey=key;const game={id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),date:new Date().toISOString(),white:$('wn').value||'White',black:$('bn').value||'Black',opponent:me==='w'?($('bn').value||'Black'):($('wn').value||'White'),result,moves:hist.length,san:hist.map(h=>h.san),pgn:$('pgn').value,timeControl:base?Math.round(base/60000)+' min + '+Math.round(inc/1000)+' s':'No clock'};let games=[];try{games=JSON.parse(localStorage.getItem('chess_finished_v1')||'[]')}catch(e){}games.unshift(game);games=games.slice(0,100);try{localStorage.setItem('chess_finished_v1',JSON.stringify(games))}catch(e){}showSavedGames();}
-function startReview(game){if(reviewing)return;reviewBackup={cur,hist,base,inc,T:{...T},run,last,flagged,ended,sel,pend};reviewing=true;cur=init();hist=[];base=0;T={w:0,b:0};run=false;flagged='';ended='';loadMoves((game.san||[]).join(' '));reviewPly=hist.length;$('reviewBar').hidden=false;$('reviewLabel').textContent='Reviewing '+game.result+' vs '+game.opponent+' · '+new Date(game.date).toLocaleDateString();render();}
-function reviewAt(ply){if(!reviewing)return;reviewPly=Math.max(0,Math.min(hist.length,ply));cur=reviewPly===0?init():make(hist[reviewPly-1].s,hist[reviewPly-1].m);render();$('reviewLabel').textContent='Review · move '+reviewPly+' of '+hist.length;}
-function exitReview(){if(!reviewing||!reviewBackup)return;({cur,hist,base,inc,T,run,last,flagged,ended,sel,pend}=reviewBackup);reviewBackup=null;reviewing=false;$('reviewBar').hidden=true;render();}
+function startReview(game){if(reviewing)return;reviewBackup={cur,hist,base,inc,T:{...T},run,last,flagged,ended,sel,pend,gameStarted};reviewing=true;cur=init();hist=[];base=0;T={w:0,b:0};run=false;flagged='';ended='';gameStarted=true;loadMoves((game.san||[]).join(' '));reviewPly=hist.length;$('reviewBar').hidden=false;$('reviewLabel').textContent='Reviewing '+game.result+' vs '+game.opponent+' · '+new Date(game.date).toLocaleDateString();render();evaluateReviewPosition();}
+function reviewAt(ply){if(!reviewing)return;reviewPly=Math.max(0,Math.min(hist.length,ply));cur=reviewPly===0?init():make(hist[reviewPly-1].s,hist[reviewPly-1].m);render();$('reviewLabel').textContent='Review · move '+reviewPly+' of '+hist.length;evaluateReviewPosition()}
+function exitReview(){if(!reviewing||!reviewBackup)return;stopReviewEngine();({cur,hist,base,inc,T,run,last,flagged,ended,sel,pend,gameStarted}=reviewBackup);reviewBackup=null;reviewing=false;$('reviewBar').hidden=true;render();}
 readProfile();
-function save(){if(reviewing)return;try{localStorage.setItem(KEY,JSON.stringify({san:hist.map(h=>h.san),wn:$('wn').value,bn:$('bn').value,cw:$('cw').value,cb:$('cb').value,gh:$('gh').value,flip,base,inc,T,flagged,ended}))}catch(e){}if(!applying)sendGame(false)}
-function play(m){if(reviewing)return;const L=legal(cur),side=cur.turn;offerIn=offerOut=false;tick();hist.push({s:cur,san:san(cur,m,L),m,t:{...T}});cur=make(cur,m);sel=-1;pend=null;playMoveSound(cur,m,hist[hist.length-1].s);if(base&&!flagged){T[side]+=inc;if(!run){run=true;last=Date.now()}}render()}
+function save(){if(reviewing)return;try{localStorage.setItem(KEY,JSON.stringify({san:hist.map(h=>h.san),wn:$('wn').value,bn:$('bn').value,cw:$('cw').value,cb:$('cb').value,gh:$('gh').value,flip,base,inc,T,flagged,ended,gameStarted}))}catch(e){}if(!applying)sendGame(false)}
+function play(m){if(reviewing)return;gameStarted=true;const L=legal(cur),side=cur.turn;offerIn=offerOut=false;tick();hist.push({s:cur,san:san(cur,m,L),m,t:{...T}});cur=make(cur,m);sel=-1;pend=null;playMoveSound(cur,m,hist[hist.length-1].s);if(base&&!flagged){T[side]+=inc;if(!run){run=true;last=Date.now()}}render()}
 function status(){if(ended)return ended=='dr'?'Draw by agreement':(ended[0]=='w'?'White':'Black')+' resigned – '+(ended[0]=='w'?'Black':'White')+' wins';if(flagged)return(flagged=='w'?'White':'Black')+' ran out of time – '+(flagged=='w'?'Black':'White')+' wins';const L=legal(cur),c=inCheck(cur),w=cur.turn=='w'?'White':'Black';
 if(!L.length)return c?'Checkmate – '+(cur.turn=='w'?'Black':'White')+' wins':'Stalemate – draw';
 if(cur.half>=100)return'Draw available (50-move rule)';return w+' to move'+(c?' – check!':'')}
-function render(){const bd=$('board');bd.innerHTML='';const L=legal(cur),tg=sel>=0?L.filter(m=>m.from==sel):[],last=hist.length?hist[hist.length-1].m:null,ks=inCheck(cur)?kingSq(cur,cur.turn):-1;
+function render(){const started=gameStarted||hist.length>0||run||!!flagged||!!ended;$('tsel').disabled=started;$('isel').disabled=started;$('cm').disabled=started;$('ci').disabled=started;$('swapColors').style.display=started?'none':'';const bd=$('board');bd.innerHTML='';const L=legal(cur),tg=sel>=0?L.filter(m=>m.from==sel):[],last=hist.length?hist[hist.length-1].m:null,ks=inCheck(cur)?kingSq(cur,cur.turn):-1;
 for(let row=0;row<8;row++)for(let col=0;col<8;col++){const rk=flip?row:7-row,fl=flip?7-col:col,i=rk*8+fl,d=document.createElement('div');
 d.className='sq '+((rk+fl)%2?'l':'d')+(last&&(last.from==i||last.to==i)?' last':'')+(i==sel?' sel':'')+(i==ks?' chk':'');
 const t=tg.find(m=>m.to==i);if(t)d.className+=' tg'+(cur.b[i]||t.flag=='ep'?' cap':'');
@@ -218,17 +230,17 @@ function loadMoves(txt){const toks=txt.replace(/\{[^}]*\}|\([^)]*\)/g,' ').repla
 let s=init(),h=[];for(const t of toks){const m=findSan(s,t);if(!m)return'Couldn’t read the move “'+t+'”.';h.push({s,san:san(s,m,legal(s)),m});s=make(s,m)}
 cur=s;hist=h;sel=-1;pend=null;return''}
 $('mi').onkeydown=e=>{if(e.key!='Enter')return;if(flagged||ended){$('merr').textContent='The game is over.';return}if(myColor&&cur.turn!=myColor){$('merr').textContent='It’s your opponent’s turn.';return}const m=findSan(cur,e.target.value);if(m){play(m);e.target.value='';$('merr').textContent=''}else $('merr').textContent='That isn’t a legal move here.'};
-$('undo').onclick=()=>{if(reviewing||!hist.length)return;const h=hist.pop();cur=h.s;if(h.t)T={...h.t};flagged='';ended='';run=false;sel=-1;pend=null;render()};
-$('new').onclick=()=>{if(reviewing)exitReview();if(hist.length&&!confirm('Start a new game? The current moves will be cleared.'))return;cur=init();hist=[];sel=-1;pend=null;lastSavedGameKey='';assignPlayers();resetClocks();render()};
+$('new').onclick=()=>{if(reviewing)exitReview();if(hist.length&&!confirm('Start a new game? The current moves will be cleared.'))return;cur=init();hist=[];sel=-1;pend=null;lastSavedGameKey='';assignPlayers();resetClocks();clearChat(true);render()};
 $('flip').onclick=()=>{flip=!flip;render()};
-$('copy').onclick=()=>{const t=$('pgn');t.select();try{navigator.clipboard.writeText(t.value).catch(()=>document.execCommand('copy'))}catch(e){try{document.execCommand('copy')}catch(_){}}};
-$('load').onclick=()=>{const e=loadMoves($('pgn').value);$('merr').textContent=e;resetClocks();render()};
+
+
+$('clearChat').onclick=()=>{if(!confirm('Clear this chat for both players?'))return;clearChat(true)};
 $('chatForm').addEventListener('submit',e=>{e.preventDefault();const text=$('chatInput').value.trim();if(!text)return;const m={id:ME+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),text,name:(myColor==='w'?$('wn').value:myColor==='b'?$('bn').value:profileName).trim()||'Player',time:Date.now()};addChatMessage({...m,mine:true},false);if(dc&&dc.open)send({t:'chat',...m});$('chatInput').value='';$('chatInput').focus()});
 renderChat();
 for(const id of['wn','bn','cw','cb','gh'])$(id).oninput=()=>{save();renderPlayers();renderClocks();send({t:'f',id,v:$(id).value})};
-try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){$('wn').value=d.wn||'';$('bn').value=d.bn||'';$('cw').value=d.cw||'';$('cb').value=d.cb||'';$('gh').value=d.gh&&d.gh!=='Matthias-Gemini: 1-0'?d.gh:'';flip=false;if(d.base!=null){base=d.base;inc=d.inc||0;T=d.T||{w:base,b:base};flagged=d.flagged||'';ended=d.ended||''}loadMoves((d.san||[]).join(' '));if(ended||flagged||!legal(cur).length){cur=init();hist=[];resetClocks()}}}catch(e){}
+try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){$('wn').value=d.wn||'';$('bn').value=d.bn||'';$('cw').value=d.cw||'';$('cb').value=d.cb||'';$('gh').value=d.gh&&d.gh!=='Matthias-Gemini: 1-0'?d.gh:'';flip=false;if(d.base!=null){base=d.base;inc=d.inc||0;T=d.T||{w:base,b:base};flagged=d.flagged||'';ended=d.ended||'';gameStarted=!!d.gameStarted||!!(d.san&&d.san.length)||!!flagged||!!ended}loadMoves((d.san||[]).join(' '));if(ended||flagged||!legal(cur).length){cur=init();hist=[];resetClocks()}}}catch(e){}
 function fmt(ms){if(!base)return'∞';ms=Math.max(0,ms);if(ms<20000)return(ms/1000).toFixed(1);const m=Math.floor(ms/60000),x=Math.floor(ms/1000)%60;return m+':'+(x<10?'0':'')+x}
-function resetClocks(){T={w:base,b:base};run=false;flagged='';ended='';offerIn=offerOut=false}
+function resetClocks(){T={w:base,b:base};run=false;gameStarted=false;flagged='';ended='';offerIn=offerOut=false}
 let lastClockBroadcast=0;function tick(){if(!run)return;const n=Date.now(),t=cur.turn;T[t]-=n-last;last=n;if(T[t]<=0){T[t]=0;run=false;flagged=t;render();return}renderClocks();if(dc&&dc.open&&myColor===t&&n-lastClockBroadcast>500){lastClockBroadcast=n;sendGame(true)}}
 const VAL={P:1,N:3,B:3,R:5,Q:9},ORD=['P','N','B','R','Q'],INIT={P:8,N:2,B:2,R:2,Q:1};
 function renderPlayers(){const c={w:{},b:{}},m={w:0,b:0};for(const p of cur.b){if(!p)continue;c[p[0]][p[1]]=(c[p[0]][p[1]]||0)+1;if(p[1]!='K')m[p[0]]+=VAL[p[1]]}
@@ -249,24 +261,25 @@ for(const m of[0,1,3,5,10,15,30,60]){const o=document.createElement('option');o.
 for(const v of[0,1,2,3,5,10]){const o=document.createElement('option');o.value=v;o.textContent=v+' s';$('isel').appendChild(o)}
 timeUI();
 function timeUI(){const mi=base/60000,is=inc/1000,cu=!([0,1,3,5,10,15,30,60].includes(mi)&&[0,1,2,3,5,10].includes(is));$('tsel').value=cu?'c':mi;$('isel').value=cu?0:is;$('cust').hidden=!cu;$('ilab').hidden=cu;if(cu){$('cm').value=+mi.toFixed(2);$('ci').value=+is.toFixed(2)}}
-const onTime=()=>{if($('tsel').value=='c'){$('cust').hidden=false;$('ilab').hidden=true;if($('cm').value==='')$('cm').value=10;if($('ci').value==='')$('ci').value=0;
+const onTime=()=>{if(gameStarted||hist.length||run||flagged||ended){timeUI();return}if($('tsel').value=='c'){$('cust').hidden=false;$('ilab').hidden=true;if($('cm').value==='')$('cm').value=10;if($('ci').value==='')$('ci').value=0;
 base=Math.max(0,Math.round((+$('cm').value||0)*60000));inc=Math.max(0,Math.round((+$('ci').value||0)*1000))}
 else{$('cust').hidden=true;$('ilab').hidden=false;base=+$('tsel').value*60000;inc=+$('isel').value*1000}
 resetClocks();last=Date.now();lastKey='';render();if(dc&&dc.open)sendGame(true)};
 $('tsel').onchange=$('isel').onchange=$('cm').oninput=$('ci').oninput=onTime;
-$('cpause').onclick=()=>{if(flagged||!base||!legal(cur).length)return;if(run){tick();run=false}else{run=true;last=Date.now()}render()};
+$('cpause').onclick=()=>{if(flagged||!base||!legal(cur).length)return;if(run){tick();run=false}else{gameStarted=true;run=true;last=Date.now()}render()};
 const send=o=>{if(dc&&dc.open)dc.send(JSON.stringify(o))};
-function sendGame(force){const k=JSON.stringify([hist.map(h=>h.san),base,inc,Math.round(T.w/100),Math.round(T.b/100),run,flagged,ended]);if(!force&&k==lastKey)return;lastKey=k;send({t:'g',san:hist.map(h=>h.san),base,inc,T:{...T},run,flagged,ended})}
-function recv(m){if(m.t=='chat'){addChatMessage({...m,mine:false},true);return}if(m.t=='chatHistory'){(m.items||[]).forEach(x=>addChatMessage({...x,mine:false},false));return}if(m.t=='dr'){offerIn=true;render();return}if(m.t=='dd'){offerOut=false;$('merr').textContent='Draw offer declined.';render();return}if(m.t=='bye'){peer=null;myColor='';pre=null;iWant=peerWants=false;offerIn=offerOut=rmIn=rmOut=false;$('net').textContent='Your opponent left the game.';renderFriends();render();return}if(m.t=='hi'){peer={id:m.id,name:m.name||''};if(!host){myColor=opp(m.color||'w');flip=myColor==='b';$('net').textContent='Connected – you play '+(myColor==='w'?'White':'Black')}if(friends[m.id]&&m.name){friends[m.id].name=m.name;saveFr()}renderFriends();render();return}if(m.t=='fr'){peerWants=true;if(iWant)addFriend();renderFriends();return}if(m.t=='rm'){rmIn=true;renderFriends();return}if(m.t=='rmd'){rmOut=false;renderFriends();return}if(m.t=='rma'){doRematch();return}if(m.t=='f'){$(m.id).value=m.v;applying=true;save();applying=false;renderPlayers();renderClocks();return}
-if(m.t!='g')return;applying=true;base=m.base;inc=m.inc;T=m.T||{w:base,b:base};flagged=m.flagged;ended=m.ended||'';offerIn=false;if(hist.map(h=>h.san).join(' ')!==m.san.join(' '))loadMoves(m.san.join(' '));lastKey=JSON.stringify([hist.map(h=>h.san),base,inc,m.run&&!m.flagged,flagged]);
+function clearChat(broadcast){chatMessages=[];saveChat();renderChat();if(broadcast&&dc&&dc.open)send({t:'chatClear'})}
+function sendGame(force){const k=JSON.stringify([hist.map(h=>h.san),base,inc,Math.round(T.w/100),Math.round(T.b/100),run,flagged,ended]);if(!force&&k==lastKey)return;lastKey=k;send({t:'g',san:hist.map(h=>h.san),base,inc,T:{...T},run,flagged,ended,started:gameStarted})}
+function recv(m){if(m.t=='chatClear'){chatMessages=[];saveChat();renderChat();return}if(m.t=='swap'){if(!gameStarted&&!hist.length){$('wn').value=m.wn;$('bn').value=m.bn;myColor=opp(myColor);flip=myColor==='b';renderPlayers();render()}return}if(m.t=='chat'){addChatMessage({...m,mine:false},true);return}if(m.t=='chatHistory'){(m.items||[]).forEach(x=>addChatMessage({...x,mine:false},false));return}if(m.t=='dr'){offerIn=true;render();return}if(m.t=='dd'){offerOut=false;$('merr').textContent='Draw offer declined.';render();return}if(m.t=='bye'){peer=null;myColor='';pre=null;iWant=peerWants=false;offerIn=offerOut=rmIn=rmOut=false;$('net').textContent='Your opponent left the game.';renderFriends();render();return}if(m.t=='hi'){peer={id:m.id,name:m.name||''};if(!host){myColor=opp(m.color||'w');flip=myColor==='b';$('net').textContent='Connected – you play '+(myColor==='w'?'White':'Black')}if(friends[m.id]&&m.name){friends[m.id].name=m.name;saveFr()}renderFriends();render();return}if(m.t=='fr'){peerWants=true;if(iWant)addFriend();renderFriends();return}if(m.t=='rm'){rmIn=true;renderFriends();return}if(m.t=='rmd'){rmOut=false;renderFriends();return}if(m.t=='rma'){doRematch();return}if(m.t=='f'){$(m.id).value=m.v;applying=true;save();applying=false;renderPlayers();renderClocks();return}
+if(m.t!='g')return;applying=true;base=m.base;inc=m.inc;T=m.T||{w:base,b:base};flagged=m.flagged;ended=m.ended||'';gameStarted=!!m.started||!!(m.san&&m.san.length)||!!m.run;offerIn=false;if(hist.map(h=>h.san).join(' ')!==m.san.join(' '))loadMoves(m.san.join(' '));lastKey=JSON.stringify([hist.map(h=>h.san),base,inc,m.run&&!m.flagged,flagged]);
 timeUI();sel=-1;pend=null;run=!!m.run&&!flagged;last=Date.now();render();lastKey=JSON.stringify([hist.map(h=>h.san),base,inc,run,flagged,ended]);applying=false;tryPre()}
-function chooseOnlineColor(){return colorChoice==='random'?(Math.random()<.5?'w':'b'):colorChoice}
+function chooseOnlineColor(){return Math.random()<.5?'w':'b'}
 function chan(ch){
  dc=ch;
  ch.on('open',()=>{
   if(host){myColor=chooseOnlineColor();flip=myColor==='b'}
   $('net').textContent=host?'Connected – you play '+(myColor==='w'?'White':'Black'):'Connected – assigning colours…';
-  if(host){sendGame(true);for(const id of['wn','bn','cw','cb','gh'])send({t:'f',id,v:$(id).value});send({t:'chatHistory',items:chatMessages.slice(-60).map(x=>({id:x.id,text:x.text,name:x.name,time:x.time}))})}
+  if(host){const opponentId=ch.peer||'';if(opponentId&&chatOpponentId&&opponentId!==chatOpponentId)clearChat(false);chatOpponentId=opponentId;sendGame(true);for(const id of['wn','bn','cw','cb','gh'])send({t:'f',id,v:$(id).value});send({t:'chatHistory',items:chatMessages.slice(-60).map(x=>({id:x.id,text:x.text,name:x.name,time:x.time}))})}
   if(host)send({t:'hi',id:ME,name:$('wn').value,color:myColor});render();
  });
  ch.on('data',data=>{try{recv(typeof data==='string'?JSON.parse(data):data)}catch(e){}});
@@ -452,9 +465,9 @@ try{
 }
 $('saveProfile').onclick=()=>{saveProfile();if(!$('wn').value&&!$('bn').value)assignPlayers()};
 $('profileName').onchange=$('opponentName').onchange=$('colorChoice').onchange=()=>{saveProfile()};
-$('swapColors').onclick=()=>{const w=$('wn').value;$('wn').value=$('bn').value;$('bn').value=w;colorChoice=$('wn').value===profileName?'w':'b';$('colorChoice').value=colorChoice;saveProfile();renderPlayers();save();};
+$('swapColors').onclick=()=>{if(gameStarted||hist.length||run)return;const w=$('wn').value;$('wn').value=$('bn').value;$('bn').value=w;if(dc&&dc.open&&myColor){myColor=opp(myColor);flip=myColor==='b';send({t:'swap',wn:$('wn').value,bn:$('bn').value});send({t:'hi',id:ME,name:profileName,color:myColor})}renderPlayers();save();render()};
 window.startSavedReview=startReview;$('exitReview').onclick=exitReview;$('reviewStart').onclick=()=>reviewAt(0);$('reviewPrev').onclick=()=>reviewAt(reviewPly-1);$('reviewNext').onclick=()=>reviewAt(reviewPly+1);$('reviewEnd').onclick=()=>reviewAt(hist.length);
-$('profileName').value=profileName;$('opponentName').value=opponentName;$('colorChoice').value=colorChoice;showSavedGames();
+$('profileName').value=profileName;$('opponentName').value=opponentName;showSavedGames();
 if(!localStorage.getItem(KEY)){assignPlayers()}else if(!$('wn').value&&!$('bn').value){assignPlayers()}
 render();
 </script>

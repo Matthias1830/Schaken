@@ -794,13 +794,13 @@ async function respondChallenge(id,status){
   const challenge=socialChallenges.find(c=>c.id===id);
   if(!challenge)throw new Error('Challenge not found. Refresh and try again.');
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
-  showPage('home');closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
-  base=gameBase;inc=gameInc;resetClocks();render();note('Accepting challenge…');
-  // Save acceptance before creating the PeerJS room. The sender will wait for recipient_peer_id.
+  // Save acceptance while the Friends page is still visible, so any database error is shown there.
   const accepted=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:null}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending').select('id,status').maybeSingle();
   if(accepted.error)throw accepted.error;
-  if(!accepted.data||accepted.data.status!=='accepted')throw new Error('Supabase did not save your acceptance. Check the challenges table update policy and try again.');
+  if(!accepted.data||accepted.data.status!=='accepted')throw new Error('Supabase did not update this challenge. It may no longer be pending, or your account may not have permission to accept it.');
   await refreshSocialData();
+  showPage('home');closePeerClient();host=true;const gameBase=Number(challenge.base_ms)||0,gameInc=Number(challenge.increment_ms)||0;
+  base=gameBase;inc=gameInc;resetClocks();render();note('Challenge accepted. Creating the game room…');
   const room=new Peer();peerClient=room;let roomReady=false;
   room.on('open',async peerId=>{
    try{
@@ -817,7 +817,7 @@ async function respondChallenge(id,status){
     try{await sbClient.from('challenges').update({status:'pending',recipient_peer_id:null}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','accepted');await refreshSocialData()}catch(_){}
    }
   });
- }catch(e){socialMessage(e.message||'Could not accept challenge.',true)}
+ }catch(e){const msg=e.message||'Could not accept challenge.';socialMessage(msg,true);note('Could not accept challenge: '+msg)}
 }
 async function joinAcceptedChallenge(c){
  if(!c||!c.recipient_peer_id||startedChallengeIds.has(c.id))return;

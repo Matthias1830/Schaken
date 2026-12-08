@@ -655,19 +655,26 @@ initSupabaseAccounts();
 /* Supabase friends and live presence */
 
 function socialMessage(message,isError=false){const el=$('friendSearchResult');if(el){el.textContent=message||'';el.style.color=isError?'var(--dng)':'var(--mut)'}}
-let socialPollTimer=null;
-function stopSocialChannels(){if(socialPollTimer){clearInterval(socialPollTimer);socialPollTimer=null}if(presenceChannel){sbClient.removeChannel(presenceChannel);presenceChannel=null}if(socialDbChannel){sbClient.removeChannel(socialDbChannel);socialDbChannel=null}socialPresence={}}
+let socialPollTimer=null,socialChannelsStarting=false;
+function stopSocialChannels(){if(socialPollTimer){clearInterval(socialPollTimer);socialPollTimer=null}if(presenceChannel){const ch=presenceChannel;presenceChannel=null;sbClient.removeChannel(ch)}if(socialDbChannel){const ch=socialDbChannel;socialDbChannel=null;sbClient.removeChannel(ch)}socialPresence={}}
 async function startSocialChannels(){
- if(!sbClient||!sbUser)return;
- if(socialPollTimer)clearInterval(socialPollTimer);
- socialPollTimer=setInterval(()=>{if(sbUser&&document.visibilityState==='visible')refreshSocialData()},3000);
- if(!window.socialVisibilityListener){window.socialVisibilityListener=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sbUser)refreshSocialData()})}
- if(presenceChannel)await sbClient.removeChannel(presenceChannel);
- const uid=sbUser.id;
- presenceChannel=sbClient.channel('chess-online-presence',{config:{presence:{key:uid}}})
- .on('presence',{event:'sync'},()=>{socialPresence={};const state=presenceChannel.presenceState();for(const entries of Object.values(state))for(const entry of entries||[])if(entry.user_id)socialPresence[entry.user_id]=entry.username||'Player';renderFriends()})
- .subscribe(async status=>{if(status==='SUBSCRIBED'){let username=sbUser?.user_metadata?.username||'Player';if(socialProfiles[uid]?.username)username=socialProfiles[uid].username;await presenceChannel.track({user_id:uid,username,online_at:new Date().toISOString()})}});
- socialDbChannel=sbClient.channel('chess-social-updates').on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>refreshSocialData()).on('postgres_changes',{event:'*',schema:'public',table:'challenges'},()=>refreshSocialData()).subscribe();
+ if(!sbClient||!sbUser||socialChannelsStarting||presenceChannel||socialDbChannel)return;
+ socialChannelsStarting=true;
+ try{
+  if(socialPollTimer)clearInterval(socialPollTimer);
+  socialPollTimer=setInterval(()=>{if(sbUser&&document.visibilityState==='visible')refreshSocialData()},3000);
+  if(!window.socialVisibilityListener){window.socialVisibilityListener=true;document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&sbUser)refreshSocialData()})}
+  const client=sbClient,uid=sbUser.id;
+  const presence=client.channel('chess-online-presence',{config:{presence:{key:uid}}});
+  presence.on('presence',{event:'sync'},()=>{socialPresence={};const state=presence.presenceState();for(const entries of Object.values(state))for(const entry of entries||[])if(entry.user_id)socialPresence[entry.user_id]=entry.username||'Player';renderFriends()});
+  presenceChannel=presence;
+  presence.subscribe(async status=>{if(status==='SUBSCRIBED'){let username=sbUser?.user_metadata?.username||'Player';if(socialProfiles[uid]?.username)username=socialProfiles[uid].username;await presence.track({user_id:uid,username,online_at:new Date().toISOString()})}});
+  const updates=client.channel('chess-social-updates');
+  updates.on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>refreshSocialData());
+  updates.on('postgres_changes',{event:'*',schema:'public',table:'challenges'},()=>refreshSocialData());
+  socialDbChannel=updates;
+  updates.subscribe();
+ }finally{socialChannelsStarting=false}
 }
 async function refreshSocialData(){
  if(!sbClient||!sbUser){socialFriends=[];socialIncoming=[];socialOutgoing=[];socialChallenges=[];socialProfiles={};renderFriends();return}

@@ -215,7 +215,55 @@ function startFullAnalysis(){if(!reviewing||fullAnalysis||analysisPending)return
 function cancelFullAnalysis(){if(!fullAnalysis&&!analysisPending)return;fullAnalysis=null;analysisPending=null;if(sfWorker&&sfReady)sfWorker.postMessage('stop');$('analysisProgress').textContent='Analysis cancelled.';$('cancelAnalysis').hidden=true;$('analyzeGame').disabled=false}
 function finishFullAnalysis(){const a=fullAnalysis;if(!a)return;const rows=[];let counts={Excellent:0,Good:0,Inaccuracy:0,Mistake:0,Blunder:0},totalLoss=0,sideStats={White:{loss:0,moves:0},Black:{loss:0,moves:0}};for(let i=0;i<hist.length;i++){const before=a.results[i]?.score??0,after=a.results[i+1]?.score??0,m=hist[i].m,white=i%2===0,loss=Math.max(0,white?before-after:after-before),quality=loss>=250?'Blunder':loss>=100?'Mistake':loss>=50?'Inaccuracy':loss>=15?'Good':'Excellent';counts[quality]++;totalLoss+=loss;const side=sideStats[white?'White':'Black'];side.loss+=loss;side.moves++;const bestUci=a.results[i]?.best||'',bm=legal(a.positions[i]).find(x=>sqn(x.from)+sqn(x.to)+(x.promo||'')===bestUci),best=bm?san(a.positions[i],bm,legal(a.positions[i])):bestUci,played=hist[i].san;rows.push({move:(Math.floor(i/2)+1)+(white?'.':'...'),played,best,after,loss,quality})}const mean=hist.length?totalLoss/hist.length:0,accuracy=Math.max(0,Math.min(100,100-mean/12)),whiteAccuracy=sideStats.White.moves?Math.max(0,100-(sideStats.White.loss/sideStats.White.moves)/12):100,blackAccuracy=sideStats.Black.moves?Math.max(0,100-(sideStats.Black.loss/sideStats.Black.moves)/12):100;$('analysisSummary').textContent='Estimated accuracy — White: '+whiteAccuracy.toFixed(1)+'% · Black: '+blackAccuracy.toFixed(1)+'% · Overall: '+accuracy.toFixed(1)+'%. '+counts.Blunder+' blunders · '+counts.Mistake+' mistakes · '+counts.Inaccuracy+' inaccuracies · '+counts.Good+' good moves · '+counts.Excellent+' excellent moves. Scores are estimates at depth 12.';$('analysisRows').innerHTML='';for(const r of rows){const tr=document.createElement('tr');[r.move,r.played,r.best||'—',(r.after>0?'+':'')+(r.after/100).toFixed(1),r.quality].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===4)td.className='analysis-'+r.quality.toLowerCase();tr.appendChild(td)});$('analysisRows').appendChild(tr)}$('analysisProgress').textContent='Analysis complete.';$('cancelAnalysis').hidden=true;$('analyzeGame').disabled=false;if(reviewGame){let games=[];try{games=JSON.parse(localStorage.getItem('chess_finished_v1')||'[]')}catch(e){}const idx=games.findIndex(g=>g.id===reviewGame.id);if(idx>=0){games[idx].analysis={accuracy,whiteAccuracy,blackAccuracy,counts,rows,depth:12};try{localStorage.setItem('chess_finished_v1',JSON.stringify(games[idx]?games:games))}catch(e){}}}fullAnalysis=null}
 function renderAnalysis(game){$('analysisPanel').hidden=!game?.analysis;if(!game?.analysis)return;const a=game.analysis;$('analysisSummary').textContent='Saved analysis · White '+(a.whiteAccuracy??a.accuracy).toFixed(1)+'% · Black '+(a.blackAccuracy??a.accuracy).toFixed(1)+'% · '+a.counts.Blunder+' blunders · '+a.counts.Mistake+' mistakes · '+a.counts.Inaccuracy+' inaccuracies.';$('analysisRows').innerHTML='';for(const r of a.rows||[]){const tr=document.createElement('tr');[r.move,r.played,r.best||'—',(r.after>0?'+':'')+(r.after/100).toFixed(1),r.quality].forEach((v,j)=>{const td=document.createElement('td');td.textContent=v;if(j===4)td.className='analysis-'+r.quality.toLowerCase();tr.appendChild(td)});$('analysisRows').appendChild(tr)}}
-function startStockfish(){if(sfWorker||sfLoading)return;sfLoading=true;$('evalScore').textContent='Loading…';try{const base='https://cdn.jsdelivr.net/npm/stockfish@19.0.1/bin/';const source="var Module={locateFile:function(path){return '"+base+"'+path;}};importScripts('"+base+"stockfish-19-lite-single.js');";const blob=URL.createObjectURL(new Blob([source],{type:'text/javascript'}));sfWorker=new Worker(blob);sfWorker.onmessage=e=>{const line=String(e.data||'');if(line==='uciok'){sfReady=true;sfLoading=false;if(fullAnalysis){runAnalysisPosition();return}if(reviewing&&!reviewSearchActive)evaluateReviewPosition();return}if(line.startsWith('bestmove ')){reviewSearchActive=false;if(analysisPending){fullAnalysis=analysisPending;analysisPending=null;runAnalysisPosition();return}if(fullAnalysis){const a=fullAnalysis;a.results.push({score:a.currentScore??0,best:line.split(/\s+/)[1]});a.index++;runAnalysisPosition();return}}if(fullAnalysis){const a=fullAnalysis,info=line.match(/info depth (\d+).*?score (cp|mate) (-?\d+)/);if(info&&+info[1]>=12){let v=+info[3];if(info[2]==='mate')v=v>0?3000:-3000;a.currentScore=analysisScoreToWhite(v,a.positions[a.index].turn)}return}const m=line.match(/\bscore (cp|mate) (-?\d+)/);if(m&&reviewing){let v=+m[2],mate=null;if(m[1]==='mate'){mate=cur.turn==='w'?v:-v;updateEval(0,mate)}else{if(cur.turn==='b')v=-v;updateEval(v,null)}}};sfWorker.onerror=()=>{$('evalScore').textContent='Engine unavailable';sfLoading=false};sfWorker.postMessage('uci')}catch(e){$('evalScore').textContent='Engine unavailable';sfLoading=false}}
+function startStockfish(){
+ if(sfWorker||sfLoading)return;
+ sfLoading=true;
+ $('evalScore').textContent='Loading…';
+ try{
+  sfWorker=new Worker('./stockfish-19-lite-single.js');
+  sfWorker.onmessage=e=>{
+   const line=String(e.data||'');
+   if(line==='uciok'){
+    sfReady=true;sfLoading=false;
+    if(fullAnalysis){runAnalysisPosition();return}
+    if(reviewing&&!reviewSearchActive)evaluateReviewPosition();
+    return
+   }
+   if(line.startsWith('bestmove ')){
+    reviewSearchActive=false;
+    if(analysisPending){fullAnalysis=analysisPending;analysisPending=null;runAnalysisPosition();return}
+    if(fullAnalysis){
+     const a=fullAnalysis;
+     a.results.push({score:a.currentScore??0,best:line.split(/\s+/)[1]});
+     a.index++;runAnalysisPosition();return
+    }
+   }
+   if(fullAnalysis){
+    const a=fullAnalysis,info=line.match(/info depth (\d+).*?score (cp|mate) (-?\d+)/);
+    if(info&&+info[1]>=12){
+     let v=+info[3];
+     if(info[2]==='mate')v=v>0?3000:-3000;
+     a.currentScore=analysisScoreToWhite(v,a.positions[a.index].turn)
+    }
+    return
+   }
+   const m=line.match(/\bscore (cp|mate) (-?\d+)/);
+   if(m&&reviewing){
+    let v=+m[2],mate=null;
+    if(m[1]==='mate'){mate=cur.turn==='w'?v:-v;updateEval(0,mate)}
+    else{if(cur.turn==='b')v=-v;updateEval(v,null)}
+   }
+  };
+  sfWorker.onerror=()=>{
+   $('evalScore').textContent='Engine unavailable';
+   sfLoading=false;sfReady=false
+  };
+  sfWorker.postMessage('uci')
+ }catch(e){
+  $('evalScore').textContent='Engine unavailable';
+  sfLoading=false;sfReady=false
+ }
+}
 function evaluateReviewPosition(){if(!reviewing)return;$('evalColumn').hidden=false;if(!sfWorker){startStockfish();return}if(!sfReady){$('evalScore').textContent='Loading…';return}sfWorker.postMessage('stop');sfWorker.postMessage('position fen '+positionFen(cur));reviewSearchActive=true;sfWorker.postMessage('go depth 14')}
 function stopReviewEngine(){if(sfWorker&&reviewSearchActive)sfWorker.postMessage('stop');reviewSearchActive=false;$('evalColumn').hidden=true}
 function readProfile(){try{const p=JSON.parse(localStorage.getItem('chess_profile_v1')||'{}');profileName=p.name||'Matthias';opponentName=p.opponent||'Opponent'}catch(e){}}

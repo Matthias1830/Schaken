@@ -277,10 +277,10 @@ function chooseOnlineColor(){return Math.random()<.5?'w':'b'}
 function chan(ch){
  dc=ch;
  ch.on('open',()=>{
-  if(host){myColor=chooseOnlineColor();flip=myColor==='b'}
+  if(host){myColor=chooseOnlineColor();flip=myColor==='b';$('wn').value=myColor==='w'?profileName:opponentName;$('bn').value=myColor==='b'?profileName:opponentName;save();renderPlayers()}
   $('net').textContent=host?'Connected – you play '+(myColor==='w'?'White':'Black'):'Connected – assigning colours…';
-  if(host){const opponentId=ch.peer||'';if(opponentId&&chatOpponentId&&opponentId!==chatOpponentId)clearChat(false);chatOpponentId=opponentId;sendGame(true);for(const id of['wn','bn','cw','cb','gh'])send({t:'f',id,v:$(id).value});send({t:'chatHistory',items:chatMessages.slice(-60).map(x=>({id:x.id,text:x.text,name:x.name,time:x.time}))})}
-  if(host)send({t:'hi',id:ME,name:$('wn').value,color:myColor});render();
+  if(host){const opponentId=ch.peer||'';if(opponentId&&chatOpponentId&&opponentId!==chatOpponentId)clearChat(false);chatOpponentId=opponentId;sendGame(true);for(const id of['wn','bn','cw','cb','gh'])send({t:'f',id,v:$(id).value});send({t:'hi',id:ME,name:$('wn').value,color:myColor});send({t:'chatHistory',items:chatMessages.slice(-60).map(x=>({id:x.id,text:x.text,name:x.name,time:x.time}))})}
+  render();
  });
  ch.on('data',data=>{try{recv(typeof data==='string'?JSON.parse(data):data)}catch(e){}});
  ch.on('close',()=>{dc=null;myColor='';pre=null;peer=null;iWant=peerWants=false;offerIn=offerOut=rmIn=rmOut=false;setTimeout(renderFriends,0);$('net').textContent='Connection lost – you can keep playing here, or pair again.'});

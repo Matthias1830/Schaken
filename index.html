@@ -590,7 +590,7 @@ async function startSocialChannels(){
  presenceChannel=sbClient.channel('chess-online-presence',{config:{presence:{key:uid}}})
  .on('presence',{event:'sync'},()=>{socialPresence={};const state=presenceChannel.presenceState();for(const entries of Object.values(state))for(const entry of entries||[])if(entry.user_id)socialPresence[entry.user_id]=entry.username||'Player';renderFriends()})
  .subscribe(async status=>{if(status==='SUBSCRIBED'){let username=sbUser?.user_metadata?.username||'Player';if(socialProfiles[uid]?.username)username=socialProfiles[uid].username;await presenceChannel.track({user_id:uid,username,online_at:new Date().toISOString()})}});
- socialDbChannel=sbClient.channel('chess-social-updates').on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>refreshSocialData()).subscribe();
+ socialDbChannel=sbClient.channel('chess-social-updates').on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>refreshSocialData()).on('postgres_changes',{event:'*',schema:'public',table:'challenges'},()=>refreshSocialData()).subscribe();
 }
 async function refreshSocialData(){
  if(!sbClient||!sbUser){socialFriends=[];socialIncoming=[];socialOutgoing=[];socialChallenges=[];socialProfiles={};renderFriends();return}
@@ -604,13 +604,21 @@ async function refreshSocialData(){
   ]);
   if(sent.error)throw sent.error;if(received.error)throw received.error;if(chSent.error)throw chSent.error;if(chReceived.error)throw chReceived.error;
   const rows=[...(sent.data||[]),...(received.data||[])];
+  const previousChallenges=new Map(socialChallenges.map(c=>[c.id,c.status]));
   const oldIncoming=new Set(socialChallenges.filter(c=>c.recipient_id===uid&&c.status==='pending').map(c=>c.id));
   socialChallenges=[...(chSent.data||[]),...(chReceived.data||[])];
-  for(const c of socialChallenges)if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
-   lastChallengeNotice=c.id;
-   const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';
-   if('Notification'in window&&Notification.permission==='granted')new Notification('Chess challenge',{body:from+' challenged you ('+c.time_control+').'});
-   else socialMessage(from+' sent you a chess challenge. Open Friends to respond.');
+  for(const c of socialChallenges){
+   if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
+    lastChallengeNotice=c.id;
+    const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';
+    if('Notification'in window&&Notification.permission==='granted')new Notification('Chess challenge',{body:from+' challenged you ('+c.time_control+').'});
+    else socialMessage(from+' sent you a chess challenge. Open Friends to respond.');
+   }
+   if(c.sender_id===uid&&c.status==='accepted'&&previousChallenges.get(c.id)==='pending'){
+    const who=socialUsername(c.recipient_id);
+    socialMessage(who+' accepted your chess challenge.');
+    if('Notification'in window&&Notification.permission==='granted')new Notification('Challenge accepted',{body:who+' accepted your challenge.'});
+   }
   }
   socialFriends=rows.filter(x=>x.status==='accepted');socialIncoming=rows.filter(x=>x.status==='pending'&&x.addressee_id===uid);socialOutgoing=rows.filter(x=>x.status==='pending'&&x.requester_id===uid);
   const ids=[...new Set(rows.flatMap(x=>[x.requester_id,x.addressee_id]).filter(x=>x!==uid))];socialProfiles={};

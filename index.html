@@ -389,7 +389,7 @@ $('mk').onclick=()=>{
   peerClient.on('disconnected',()=>note('Disconnected from the connection service. Refresh and create a new game.'));
  }catch(e){note('Could not create a game: '+e.message)}
 };
-function joinWithCode(code){try{code=String(code||'').trim().toUpperCase().replace(/\s/g,'');if(!code)throw new Error('Enter your friend’s code first.');if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');closePeerClient();host=false;$('mine').value='';note('Looking for game '+code+'…');peerClient=new Peer();peerClient.on('open',()=>{const ch=peerClient.connect(code,{reliable:true});wirePeerConnection(ch);ch.on('open',()=>note('Connected!'));ch.on('error',peerError)});peerClient.on('error',peerError)}catch(e){note('Could not join: '+e.message)}}
+function joinWithCode(code,exactPeerId=false){try{code=String(code||'').trim().replace(/\s/g,'');if(!exactPeerId)code=code.toUpperCase();if(!code)throw new Error('Enter your friend’s code first.');if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');closePeerClient();host=false;$('mine').value='';note('Looking for game '+code+'…');peerClient=new Peer();peerClient.on('open',()=>{const ch=peerClient.connect(code,{reliable:true});wirePeerConnection(ch);ch.on('open',()=>note('Connected!'));ch.on('error',peerError)});peerClient.on('error',peerError)}catch(e){note('Could not join: '+e.message)}}
 $('jn').onclick=()=>{const entered=prompt('Enter your friend’s invitation code:');if(entered!==null)joinWithCode(entered)};
 $('cc').onclick=async()=>{
  const code=$('mine').value;if(!code)return;
@@ -810,7 +810,7 @@ async function joinAcceptedChallenge(c){
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
   base=Number(c.base_ms)||0;inc=Number(c.increment_ms)||0;resetClocks();render();
   socialMessage('Challenge accepted. Joining '+socialUsername(c.recipient_id)+'…');
-  joinWithCode(c.recipient_peer_id);
+  joinWithCode(c.recipient_peer_id,true);
  }catch(e){startedChallengeIds.delete(c.id);socialMessage(e.message||'Could not join the accepted challenge.',true)}
 }
 $('enableFriendNotifications').addEventListener('click',async()=>{

@@ -115,7 +115,7 @@ textarea,.card input{width:100%;background:var(--bg)}
 <div class="card page-card" id="onlineCard" data-page="online" hidden><h2>Play online with a friend</h2><ol class="steps"><li>Press <b>Create game</b> and share your short code.</li><li>Your friend enters that code and presses <b>Join game</b>.</li><li>You will connect automatically when they join.</li></ol><div class="bar" style="margin-top:0"><button id="mk" class="pri">Create game</button><button id="jn">Join game</button><button id="cc">Copy my code</button><button id="copyInvite" hidden>Copy invite link</button><button id="shareInvite" hidden>Share invite</button></div><textarea id="mine" rows="2" readonly placeholder="Your short invitation code appears here"></textarea><div id="net" style="font-weight:bold;margin-top:6px">Not connected</div></div>
 <div class="card page-card" id="chatCard" data-page="chat" hidden><h2>Chat</h2><div id="chatMessages" role="log" aria-live="polite" aria-label="Chat messages"><div class="chat-empty">Messages with your opponent will appear here.</div></div><div class="bar" style="margin:7px 0"><button id="clearChat" type="button">Clear chat</button></div><form id="chatForm" class="chat-compose"><input id="chatInput" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Write a chat message"><button class="pri" type="submit">Send</button></form><div class="chat-foot" id="chatStatus">Connect to a friend to chat live.</div></div>
 <div class="card page-card" id="friendsCard" data-page="friends" hidden><h2>Friends</h2>
-<div class="friend-add"><input id="friendSearch" maxlength="20" placeholder="Search by username" aria-label="Search by username"><button type="button" class="pri" id="friendSearchBtn">Find player</button></div>
+<div class="friend-add"><input id="friendSearch" maxlength="20" placeholder="Search by username" aria-label="Search by username"><button type="button" class="pri" id="friendSearchBtn">Find player</button><button type="button" id="enableFriendNotifications">Enable notifications</button></div><div id="challengeInbox"></div>
 <div id="friendSearchResult" class="friend-message" role="status"></div>
 <div id="friendRequests"></div><div id="friendList"></div><div id="friendProfile" class="friend-profile" hidden></div><div id="frl" hidden></div></div>
 <div class="card page-card" id="movesCard" data-page="moves" hidden><h2>Moves</h2><div id="moves"><table><thead><tr><th>#</th><th>White</th><th>Black</th></tr></thead><tbody id="mb"></tbody></table></div></div>
@@ -580,7 +580,7 @@ function initSupabaseAccounts(){
 initSupabaseAccounts();
 
 /* Supabase friends and live presence */
-let socialFriends=[],socialIncoming=[],socialOutgoing=[],socialProfiles={},socialPresence={},presenceChannel=null,socialDbChannel=null;
+let socialFriends=[],socialIncoming=[],socialOutgoing=[],socialChallenges=[],socialProfiles={},socialPresence={},presenceChannel=null,socialDbChannel=null,lastChallengeNotice="";
 function socialMessage(message,isError=false){const el=$('friendSearchResult');if(el){el.textContent=message||'';el.style.color=isError?'var(--dng)':'var(--mut)'}}
 function stopSocialChannels(){if(presenceChannel){sbClient.removeChannel(presenceChannel);presenceChannel=null}if(socialDbChannel){sbClient.removeChannel(socialDbChannel);socialDbChannel=null}socialPresence={}}
 async function startSocialChannels(){
@@ -593,12 +593,25 @@ async function startSocialChannels(){
  socialDbChannel=sbClient.channel('chess-social-updates').on('postgres_changes',{event:'*',schema:'public',table:'friendships'},()=>refreshSocialData()).subscribe();
 }
 async function refreshSocialData(){
- if(!sbClient||!sbUser){socialFriends=[];socialIncoming=[];socialOutgoing=[];socialProfiles={};renderFriends();return}
+ if(!sbClient||!sbUser){socialFriends=[];socialIncoming=[];socialOutgoing=[];socialChallenges=[];socialProfiles={};renderFriends();return}
  const uid=sbUser.id;
  try{
-  const [sent,received]=await Promise.all([sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('requester_id',uid),sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('addressee_id',uid)]);
-  if(sent.error)throw sent.error;if(received.error)throw received.error;
+  const [sent,received,chSent,chReceived]=await Promise.all([
+   sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('requester_id',uid),
+   sbClient.from('friendships').select('requester_id,addressee_id,status,created_at').eq('addressee_id',uid),
+   sbClient.from('challenges').select('id,sender_id,recipient_id,status,time_control,created_at,expires_at').eq('sender_id',uid),
+   sbClient.from('challenges').select('id,sender_id,recipient_id,status,time_control,created_at,expires_at').eq('recipient_id',uid)
+  ]);
+  if(sent.error)throw sent.error;if(received.error)throw received.error;if(chSent.error)throw chSent.error;if(chReceived.error)throw chReceived.error;
   const rows=[...(sent.data||[]),...(received.data||[])];
+  const oldIncoming=new Set(socialChallenges.filter(c=>c.recipient_id===uid&&c.status==='pending').map(c=>c.id));
+  socialChallenges=[...(chSent.data||[]),...(chReceived.data||[])];
+  for(const c of socialChallenges)if(c.recipient_id===uid&&c.status==='pending'&&!oldIncoming.has(c.id)&&c.id!==lastChallengeNotice){
+   lastChallengeNotice=c.id;
+   const from=(await sbClient.from('profiles').select('username').eq('id',c.sender_id).maybeSingle()).data?.username||'A friend';
+   if('Notification'in window&&Notification.permission==='granted')new Notification('Chess challenge',{body:from+' challenged you ('+c.time_control+').'});
+   else socialMessage(from+' sent you a chess challenge. Open Friends to respond.');
+  }
   socialFriends=rows.filter(x=>x.status==='accepted');socialIncoming=rows.filter(x=>x.status==='pending'&&x.addressee_id===uid);socialOutgoing=rows.filter(x=>x.status==='pending'&&x.requester_id===uid);
   const ids=[...new Set(rows.flatMap(x=>[x.requester_id,x.addressee_id]).filter(x=>x!==uid))];socialProfiles={};
   if(ids.length){const p=await sbClient.from('profiles').select('id,username').in('id',ids);if(p.error)throw p.error;for(const x of p.data||[])socialProfiles[x.id]=x}
@@ -614,6 +627,12 @@ function renderFriends(){
  if(socialIncoming.length){const sec=section(req,'Friend requests');for(const f of socialIncoming){const d=row(sec,socialUsername(f.requester_id),!!socialPresence[f.requester_id]);const a=document.createElement('button');a.className='pri';a.textContent='Accept';a.onclick=()=>respondFriendRequest(f.requester_id,true);const x=document.createElement('button');x.className='dng';x.textContent='Decline';x.onclick=()=>respondFriendRequest(f.requester_id,false);d.append(a,x)}}
  if(socialOutgoing.length){const sec=section(req,'Sent requests');for(const f of socialOutgoing){const d=row(sec,socialUsername(f.addressee_id),!!socialPresence[f.addressee_id]);const w=document.createElement('span');w.className='friend-state';w.textContent='Waiting for response';d.appendChild(w)}}
  if(!socialIncoming.length&&!socialOutgoing.length){const p=document.createElement('p');p.className='friend-message';p.textContent='No pending friend requests.';req.appendChild(p)}
+ const inbox=$('challengeInbox');if(inbox){inbox.innerHTML='';const pending=socialChallenges.filter(c=>c.status==='pending'&&c.recipient_id===sbUser.id);const sent=socialChallenges.filter(c=>c.status==='pending'&&c.sender_id===sbUser.id);const completed=socialChallenges.filter(c=>c.status==='accepted'||c.status==='declined').slice(0,5);
+  if(pending.length||sent.length||completed.length){const cs=section(inbox,'Challenges');for(const c of pending){const d=row(cs,socialUsername(c.sender_id)+' · '+(c.time_control||'Standard'),!!socialPresence[c.sender_id]);const a=document.createElement('button');a.className='pri';a.textContent='Accept';a.onclick=()=>respondChallenge(c.id,'accepted');const x=document.createElement('button');x.className='dng';x.textContent='Decline';x.onclick=()=>respondChallenge(c.id,'declined');d.append(a,x)}
+   for(const c of sent){const d=row(cs,'To '+socialUsername(c.recipient_id)+' · '+(c.time_control||'Standard'),!!socialPresence[c.recipient_id]);const w=document.createElement('span');w.className='friend-state';w.textContent='Waiting';d.appendChild(w)}
+   for(const c of completed){const d=row(cs,socialUsername(c.sender_id===sbUser.id?c.recipient_id:c.sender_id)+' · '+(c.time_control||'Standard'),false);const st=document.createElement('span');st.className='friend-state';st.textContent=c.status==='accepted'?'Accepted':'Declined';d.appendChild(st)}
+  }
+ }
  const sec=section(list,'Your friends');
  if(!socialFriends.length){const p=document.createElement('p');p.className='friend-message';p.textContent='No friends yet. Search for someone by their username above.';sec.appendChild(p)}
  for(const f of socialFriends){const id=f.requester_id===sbUser.id?f.addressee_id:f.requester_id,online=!!socialPresence[id],d=row(sec,socialUsername(id),online);
@@ -658,19 +677,32 @@ async function openFriendProfile(friendId){
   const close=document.createElement('button');close.textContent='Close';close.onclick=()=>{box.hidden=true;box.dataset.userId=''};box.append(h,state,stats,close)
  }catch(e){box.textContent='Could not load profile: '+(e.message||e)}
 }
-async function createFriendChallenge(friendId){socialMessage('Challenge invitations are the next part of the friend system. '+socialUsername(friendId)+' is '+(socialPresence[friendId]?'online.':'currently offline.'),false)}
+function currentTimeControl(){const mins=base?Math.round(base/60000):10,seconds=Math.round(inc/1000);return mins+'+'+seconds}
+async function createFriendChallenge(friendId){
+ if(!sbUser){socialMessage('Log in first.',true);return}
+ try{const r=await sbClient.from('challenges').insert({sender_id:sbUser.id,recipient_id:friendId,status:'pending',time_control:currentTimeControl()});if(r.error)throw r.error;socialMessage('Challenge sent to '+socialUsername(friendId)+'. It will stay pending until they respond.');await refreshSocialData()}
+ catch(e){socialMessage(e.message||'Could not send challenge.',true)}
+}
+async function respondChallenge(id,status){
+ try{const r=await sbClient.from('challenges').update({status}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending');if(r.error)throw r.error;socialMessage(status==='accepted'?'Challenge accepted. The sender has been notified.':'Challenge declined.');await refreshSocialData()}
+ catch(e){socialMessage(e.message||'Could not respond to challenge.',true)}
+}
+$('enableFriendNotifications').addEventListener('click',async()=>{
+ if(!('Notification'in window)){socialMessage('This browser does not support desktop notifications.');return}
+ const p=await Notification.requestPermission();socialMessage(p==='granted'?'Notifications enabled.':'Notifications were not enabled.',p!=='granted')
+});
 $('friendSearchBtn').addEventListener('click',searchFriend);
 $('friendSearch').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchFriend()}});
 const previousSetAccountUser=setAccountUser;
 setAccountUser=async function(user){
  sbUser=user||null;renderAccount();
  if(sbUser){await loadAccountProfile(sbUser);await refreshSocialData();await startSocialChannels()}
- else{stopSocialChannels();socialFriends=[];socialIncoming=[];socialOutgoing=[];socialProfiles={};renderFriends();accountMessage('You are logged out. Log in to access your online friends.')}
+ else{stopSocialChannels();socialFriends=[];socialIncoming=[];socialOutgoing=[];socialChallenges=[];socialProfiles={};renderFriends();accountMessage('You are logged out. Log in to access your online friends.')}
 };
 sbClient.auth.onAuthStateChange((event,session)=>{
  sbUser=session?.user||null;renderAccount();
  if(sbUser)queueMicrotask(async()=>{await loadAccountProfile(sbUser);await refreshSocialData();await startSocialChannels()});
- else{stopSocialChannels();socialFriends=[];socialIncoming=[];socialOutgoing=[];socialProfiles={};renderFriends()}
+ else{stopSocialChannels();socialFriends=[];socialIncoming=[];socialOutgoing=[];socialChallenges=[];socialProfiles={};renderFriends()}
 });
 
 

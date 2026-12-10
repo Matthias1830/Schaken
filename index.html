@@ -1318,19 +1318,25 @@ $('ov').innerHTML=h}
 function drawTo(a,b,shift,ctrl){const c=shift&&ctrl?'y':shift?'r':ctrl?'b':'g';if(a==b){if(marks[a]===c)delete marks[a];else marks[a]=c}else{const k=a+'-'+b;if(arrows[k]===c)delete arrows[k];else{if(Object.keys(arrows).length>=3){$('net').textContent='For safety, a maximum of three arrows can be shown at once.';return}arrows[k]=c}}drawSvg()}
 function clearDrawings(){marks={};arrows={};drawSvg()}
 $('board').oncontextmenu=e=>e.preventDefault();
-$('board').onpointerdown=e=>{const q=e.target.closest('.sq');if(e.button===0&&(Object.keys(marks).length||Object.keys(arrows).length))clearDrawings();if(!q)return;const i=+q.dataset.i;
-if(e.button==2||drawMode){ds=i;e.preventDefault();return}
-if(e.button!=0||pend||flagged||ended)return;const p=cur.b[i];if(p&&p[0]==(myColor||cur.turn)){dragFrom=i;dragging=false;sx=e.clientX;sy=e.clientY}};
-window.addEventListener('pointerdown',e=>{if(e.button===0&&!e.target.closest('#board')&&(Object.keys(marks).length||Object.keys(arrows).length))clearDrawings()});
+let dragBoard=$('board');
+const startBoardDrag=(board,e)=>{const q=e.target.closest('.sq');if(e.button===0&&board.id==='board'&&(Object.keys(marks).length||Object.keys(arrows).length))clearDrawings();if(!q)return;const i=+q.dataset.i;
+if(e.button==2||drawMode){if(board.id==='board'){ds=i;e.preventDefault()}return}
+if(e.button!==0)return;
+if(board.id==='puzzleBoard'){if(!puzzleMode||puzzleBusy||cur.turn!==puzzleSide||!cur.b[i]||cur.b[i][0]!==puzzleSide)return}
+else if(pend||flagged||ended)return;
+const p=cur.b[i];if(p&&p[0]===(board.id==='puzzleBoard'?puzzleSide:(myColor||cur.turn))){dragBoard=board;dragFrom=i;dragging=false;sx=e.clientX;sy=e.clientY}};
+$('board').onpointerdown=e=>startBoardDrag($('board'),e);
+$('puzzleBoard').onpointerdown=e=>startBoardDrag($('puzzleBoard'),e);
+window.addEventListener('pointerdown',e=>{if(e.button===0&&!e.target.closest('#board')&&!e.target.closest('#puzzleBoard')&&(Object.keys(marks).length||Object.keys(arrows).length))clearDrawings()});
 window.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'&&(Object.keys(marks).length||Object.keys(arrows).length)){clearDrawings()}});
 window.addEventListener('pointermove',e=>{if(dragFrom<0)return;
 if(!dragging){if(Math.hypot(e.clientX-sx,e.clientY-sy)<7)return;dragging=true;marks={};arrows={};sel=dragFrom;render();
-const w=$('board').getBoundingClientRect().width/8*.88;ghost=document.createElement('img');ghost.src=IMG[cur.b[dragFrom]];ghost.style.cssText='position:fixed;pointer-events:none;z-index:1000;width:'+w+'px;height:'+w+'px';document.body.appendChild(ghost);
-const si=$('board').querySelector('[data-i="'+dragFrom+'"] img');if(si)si.style.opacity=.3}
+const w=dragBoard.getBoundingClientRect().width/8*.88;ghost=document.createElement('img');ghost.src=IMG[cur.b[dragFrom]];ghost.style.cssText='position:fixed;pointer-events:none;z-index:1000;width:'+w+'px;height:'+w+'px';document.body.appendChild(ghost);
+const si=dragBoard.querySelector('[data-i="'+dragFrom+'"] img');if(si)si.style.opacity=.3}
 const w=parseFloat(ghost.style.width);ghost.style.left=(e.clientX-w/2)+'px';ghost.style.top=(e.clientY-w/2)+'px'});
-const endDrag=(e,drop)=>{if(dragFrom<0)return;const from=dragFrom;dragFrom=-1;if(!dragging)return;dragging=false;if(ghost){ghost.remove();ghost=null}suppress=true;setTimeout(()=>suppress=false,0);
-const el=drop?document.elementFromPoint(e.clientX,e.clientY):null,q=el&&el.closest?el.closest('.sq'):null;
-if(q&&+q.dataset.i!=from){sel=from;click(+q.dataset.i)}else render()};
+const endDrag=(e,drop)=>{if(dragFrom<0)return;const from=dragFrom,board=dragBoard;dragFrom=-1;if(!dragging)return;dragging=false;if(ghost){ghost.remove();ghost=null}suppress=true;setTimeout(()=>suppress=false,0);
+const el=drop?document.elementFromPoint(e.clientX,e.clientY):null,q=el&&el.closest?el.closest(board.id==='puzzleBoard'?'#puzzleBoard .sq':'#board .sq'):null;
+if(q&&+q.dataset.i!==from){sel=from;if(board.id==='puzzleBoard'){puzzleSelection=from;puzzleClick(+q.dataset.i)}else click(+q.dataset.i)}else render()};
 window.addEventListener('pointerup',e=>endDrag(e,true));window.addEventListener('pointercancel',e=>endDrag(e,false));
 window.addEventListener('pointerup',e=>{if(ds<0)return;const el=document.elementFromPoint(e.clientX,e.clientY),q=el&&el.closest?el.closest('.sq'):null;if(q)drawTo(ds,+q.dataset.i,e.shiftKey,e.ctrlKey);ds=-1});
 $('dm').onclick=()=>{drawMode=!drawMode;$('dm').textContent='Draw: '+(drawMode?'on':'off');$('board').style.touchAction=drawMode?'none':''};
@@ -1446,55 +1452,7 @@ async function loadPuzzle(){
  }catch(e){puzzleBusy=false;setPuzzleStatus('Could not load a puzzle: '+(e.message||e));}
  finally{$('newPuzzle').disabled=false}
 }
-let puzzleDrag=null,puzzleDragMoved=false,puzzleDragSuppressClick=false;
-  const puzzleBoardEl=$('puzzleBoard');
-  // Same hybrid interaction as the normal board: clicks select/move; drags drop on a square.
-  puzzleBoardEl.addEventListener('pointerdown',e=>{
-   if(!puzzleMode||puzzleBusy||cur.turn!==puzzleSide||e.button!==0)return;
-   const square=e.target.closest('.sq');if(!square)return;
-   const from=Number(square.dataset.i),piece=square.querySelector('img.piece');
-   if(!cur.b[from]||cur.b[from][0]!==puzzleSide||!piece)return;
-   puzzleDrag={id:e.pointerId,from,x:e.clientX,y:e.clientY,piece,ghost:null};puzzleDragMoved=false;
-   try{puzzleBoardEl.setPointerCapture(e.pointerId)}catch(err){}
-  });
-  window.addEventListener('pointermove',e=>{
-   if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;
-   if(!puzzleDragMoved&&Math.hypot(e.clientX-puzzleDrag.x,e.clientY-puzzleDrag.y)<7)return;
-   if(!puzzleDragMoved){
-    puzzleDragMoved=true;
-    const rect=puzzleDrag.piece.getBoundingClientRect(),ghost=puzzleDrag.piece.cloneNode(true);
-    ghost.style.cssText='position:fixed;left:'+(e.clientX-rect.width/2)+'px;top:'+(e.clientY-rect.height/2)+'px;width:'+rect.width+'px;height:'+rect.height+'px;pointer-events:none;z-index:1000;filter:drop-shadow(0 3px 5px #0006)';
-    document.body.appendChild(ghost);puzzleDrag.ghost=ghost;puzzleDrag.piece.style.opacity='.3';
-   }
-   const g=puzzleDrag.ghost;g.style.left=(e.clientX-g.offsetWidth/2)+'px';g.style.top=(e.clientY-g.offsetHeight/2)+'px';
-  });
-  const finishPuzzleDrag=(e,drop)=>{
-   if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;
-   const drag=puzzleDrag;puzzleDrag=null;
-   if(!puzzleDragMoved)return;
-   if(drag.ghost)drag.ghost.remove();drag.piece.style.opacity='';
-   const hit=drop?document.elementFromPoint(e.clientX,e.clientY):null;
-   let target=hit&&hit.closest?hit.closest('#puzzleBoard .sq'):null;
-   let to=target?Number(target.dataset.i):-1;
-   // Pointer capture can make elementFromPoint unreliable on some touch/Chromebook browsers.
-   // In that case, calculate the square directly from the board's visible rectangle.
-   if(drop&&to<0){
-    const rect=puzzleBoardEl.getBoundingClientRect();
-    if(e.clientX>=rect.left&&e.clientX<rect.right&&e.clientY>=rect.top&&e.clientY<rect.bottom){
-     const col=Math.min(7,Math.floor((e.clientX-rect.left)/rect.width*8));
-     const row=Math.min(7,Math.floor((e.clientY-rect.top)/rect.height*8));
-     const rank=flip?row:7-row,file=flip?7-col:col;to=rank*8+file;
-    }
-   }
-   puzzleDragSuppressClick=true;setTimeout(()=>{puzzleDragSuppressClick=false},0);
-   if(drop&&to>=0&&to!==drag.from){
-    puzzleSelection=drag.from;sel=drag.from;puzzleClick(to);
-   }else render();
-  };
-  window.addEventListener('pointerup',e=>finishPuzzleDrag(e,true));
-  window.addEventListener('pointercancel',e=>finishPuzzleDrag(e,false));
-  function puzzleClick(i){
-  if(puzzleDragSuppressClick){puzzleDragSuppressClick=false;return}
+function puzzleClick(i){
   if(puzzleBusy||cur.turn!==puzzleSide)return;
  const L=legal(cur);
  if(puzzleSelection<0){if(cur.b[i]?.[0]===cur.turn){puzzleSelection=i;sel=i;render()}return}

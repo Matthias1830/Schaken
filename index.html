@@ -1366,9 +1366,9 @@ $('theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'
 let puzzleMode=false,puzzleSolution=[],puzzleIndex=0,puzzleSide='w',puzzleSelection=-1,puzzleBusy=false,puzzleOriginal=null,botMode=false,botSide='b',botElo=1000,botThinking=false;
 function puzzleFen(fen){
  const parts=fen.split(/\s+/),rows=parts[0].split('/'),b=Array(64).fill(null),map={p:'P',r:'R',n:'N',b:'B',q:'Q',k:'K'};
- rows.forEach((row,r)=>{let c=0;for(const ch of row){if(/[1-8]/.test(ch))c+=+ch;else{b[r*8+c]=(ch===ch.toUpperCase()?'w':'b')+map[ch.toLowerCase()];c++}}});
+ rows.forEach((row,r)=>{let c=0;for(const ch of row){if(/[1-8]/.test(ch))c+=+ch;else{b[(7-r)*8+c]=(ch===ch.toUpperCase()?'w':'b')+map[ch.toLowerCase()];c++}}});
  const rights=parts[2]||'-';
- return {b,turn:parts[1]==='b'?'b':'w',c:{wK:+rights.includes('K'),wQ:+rights.includes('Q'),bK:+rights.includes('k'),bQ:+rights.includes('q')},ep:parts[3]&&parts[3]!=='-'?((8-Number(parts[3][1]))*8+'abcdefgh'.indexOf(parts[3][0])):-1,half:+parts[4]||0,full:+parts[5]||1};
+ return {b,turn:parts[1]==='b'?'b':'w',c:{wK:+rights.includes('K'),wQ:+rights.includes('Q'),bK:+rights.includes('k'),bQ:+rights.includes('q')},ep:parts[3]&&parts[3]!=='-'?((Number(parts[3][1])-1)*8+'abcdefgh'.indexOf(parts[3][0])):-1,half:+parts[4]||0,full:+parts[5]||1};
 }
 function uciMove(state,uci){const from='abcdefgh'.indexOf(uci[0])+(Number(uci[1])-1)*8,to='abcdefgh'.indexOf(uci[2])+(Number(uci[3])-1)*8,promo=uci[4]?.toUpperCase(),m=legal(state).find(x=>x.from===from&&x.to===to&&(!promo||x.promo===promo));return m||null}
 function setPuzzleStatus(t){const e=$('puzzleStatus');if(e)e.textContent=t}

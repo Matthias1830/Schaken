@@ -1455,6 +1455,7 @@ let puzzleDrag=null,puzzleDragMoved=false,puzzleDragSuppressClick=false;
    const from=Number(square.dataset.i),piece=square.querySelector('img.piece');
    if(!cur.b[from]||cur.b[from][0]!==puzzleSide||!piece)return;
    puzzleDrag={id:e.pointerId,from,x:e.clientX,y:e.clientY,piece,ghost:null};puzzleDragMoved=false;
+   try{puzzleBoardEl.setPointerCapture(e.pointerId)}catch(err){}
   });
   window.addEventListener('pointermove',e=>{
    if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;
@@ -1473,10 +1474,21 @@ let puzzleDrag=null,puzzleDragMoved=false,puzzleDragSuppressClick=false;
    if(!puzzleDragMoved)return;
    if(drag.ghost)drag.ghost.remove();drag.piece.style.opacity='';
    const hit=drop?document.elementFromPoint(e.clientX,e.clientY):null;
-   const target=hit&&hit.closest?hit.closest('#puzzleBoard .sq'):null;
+   let target=hit&&hit.closest?hit.closest('#puzzleBoard .sq'):null;
+   let to=target?Number(target.dataset.i):-1;
+   // Pointer capture can make elementFromPoint unreliable on some touch/Chromebook browsers.
+   // In that case, calculate the square directly from the board's visible rectangle.
+   if(drop&&to<0){
+    const rect=puzzleBoardEl.getBoundingClientRect();
+    if(e.clientX>=rect.left&&e.clientX<rect.right&&e.clientY>=rect.top&&e.clientY<rect.bottom){
+     const col=Math.min(7,Math.floor((e.clientX-rect.left)/rect.width*8));
+     const row=Math.min(7,Math.floor((e.clientY-rect.top)/rect.height*8));
+     const rank=flip?row:7-row,file=flip?7-col:col;to=rank*8+file;
+    }
+   }
    puzzleDragSuppressClick=true;setTimeout(()=>{puzzleDragSuppressClick=false},0);
-   if(target&&Number(target.dataset.i)!==drag.from){
-    puzzleSelection=drag.from;sel=drag.from;puzzleClick(Number(target.dataset.i));
+   if(drop&&to>=0&&to!==drag.from){
+    puzzleSelection=drag.from;sel=drag.from;puzzleClick(to);
    }else render();
   };
   window.addEventListener('pointerup',e=>finishPuzzleDrag(e,true));

@@ -1175,7 +1175,7 @@ const mb=$('mb');mb.innerHTML='';for(let k=0;k<hist.length;k+=2){const tr=docume
 $('moves').scrollTop=1e6;
 let g='';for(let k=0;k<hist.length;k++)g+=(k%2?'':(k/2+1)+'. ')+hist[k].san+' ';$('pgn').value=g.trim();
 $('promo').style.display=pend?'flex':'none';if(!reviewing){save();recordCompletedGame()}if(botMode&&cur.turn===botSide&&!ended&&!flagged&&!botThinking)requestBotMove(); }
-function click(i){if(puzzleMode){puzzleClick(i);return}if(reviewing||drawMode||pend||flagged||ended)return;if(Object.keys(marks).length+Object.keys(arrows).length){marks={};arrows={}}
+function click(i){if(puzzleMode){puzzleClick(i);return}if(botMode&&(cur.turn===botSide||botThinking))return;if(reviewing||drawMode||pend||flagged||ended)return;if(Object.keys(marks).length+Object.keys(arrows).length){marks={};arrows={}}
 if(myColor&&cur.turn!=myColor){const p=cur.b[i];if(pre&&i==pre.from){pre=null;sel=-1;render();return}
 if(sel>=0&&!(p&&p[0]==myColor)&&i!=sel){pre={from:sel,to:i};sel=-1;render();return}
 sel=p&&p[0]==myColor&&i!=sel?i:-1;render();return}if(!legal(cur).length)return;
@@ -1416,7 +1416,7 @@ function puzzleHint(){const u=puzzleSolution[puzzleIndex];if(!u)return;setPuzzle
 function puzzleReveal(){if(!puzzleSolution.length)return;setPuzzleStatus('Solution: '+puzzleSolution.slice(puzzleIndex).map(x=>x.slice(0,2)+'–'+x.slice(2,4)).join(', '));}
 function leavePuzzle(){if(!puzzleMode)return;puzzleMode=false;if(puzzleOriginal){({cur,hist,sel,flip,pend,base,inc,T,run,last,flagged,ended,gameStarted}=puzzleOriginal);puzzleOriginal=null}puzzleSolution=[];puzzleIndex=0;render()}
 function startBotGame(){
- leavePuzzle();botElo=Number($('botElo').value||1000);botMode=true;botSide='b';ended='';flagged='';hist=[];cur=init();sel=-1;pend=null;flip=false;gameStarted=true;run=false;T={w:base,b:base};$('botStart').hidden=true;$('botStop').hidden=false;render();setTimeout(requestBotMove,200)
+ leavePuzzle();botElo=Number($('botElo').value||1000);botMode=true;botSide='b';ended='';flagged='';hist=[];cur=init();sel=-1;pend=null;flip=false;gameStarted=true;run=false;T={w:base,b:base};if($('bn'))$('bn').value='Stockfish ('+botElo+' Elo)';$('botStart').hidden=true;$('botStop').hidden=false;render();setTimeout(requestBotMove,200)
 }
 function stopBotGame(){botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');$('botStart').hidden=false;$('botStop').hidden=true;render()}
 function requestBotMove(){

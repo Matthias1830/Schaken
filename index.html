@@ -116,7 +116,7 @@ textarea,.card input{width:100%;background:var(--bg)}
 #mb tr.review-move{cursor:pointer}
 #mb tr.review-move:hover td{outline:1px solid var(--acc)}
 [hidden]{display:none!important}.page-card[hidden],.page-bottom[hidden],.right[hidden]{display:none!important}
-.menu-grid button[data-page="online"]>.menu-icon{position:relative;display:block;width:40px;height:40px;flex:0 0 40px;overflow:hidden}.menu-grid button[data-page="online"]>.menu-icon .swords-menu-image{position:absolute;left:50%;top:50%;display:block;width:80px;height:80px;max-width:none;object-fit:contain;transform:translate(-50%,-50%);mix-blend-mode:screen;filter:grayscale(1) contrast(2.2) brightness(1.08);pointer-events:none}</style></head><body>
+.menu-grid button[data-page="online"]>.menu-icon{position:relative;display:block;width:40px;height:40px;flex:0 0 40px;overflow:hidden}.menu-grid button[data-page="online"]>.menu-icon .swords-menu-image{position:absolute;left:50%;top:50%;display:block;width:80px;height:80px;max-width:none;object-fit:contain;transform:translate(-50%,-50%);mix-blend-mode:screen;filter:grayscale(1) contrast(2.2) brightness(1.08);pointer-events:none}@keyframes puzzleWrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}#puzzleBoard .sq.puzzle-wrong{background:#e34b4b!important;box-shadow:inset 0 0 0 4px #a91616;animation:puzzleWrongShake .22s ease-in-out 2}#puzzleStatus.puzzle-error{color:#b42318;background:#fee4e2;border:2px solid #f04438;border-radius:10px;padding:10px 12px;font-weight:800}#puzzleStatus.puzzle-error:before{content:"✖ ";font-size:1.15em}</style></head><body>
 <div class="app"><header class="top"><button id="menuToggle" class="waffle" aria-label="Open navigation menu" aria-expanded="false"><span class="waffle-lines" aria-hidden="true"><i></i><i></i><i></i></span><span id="menuInviteBadge" class="notification-badge" hidden></span></button><h1>Chess</h1><div class="top-actions"><button id="theme" class="sw" role="switch" aria-checked="false" aria-label="Dark mode"><span class="k">☀</span></button></div><div id="appMenu" class="app-menu" hidden><div class="menu-grid"><button type="button" data-page="home"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><rect x="2.5" y="2.5" width="23" height="23" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.25 3v22M14 3v22M19.75 3v22M3 8.25h22M3 14h22M3 19.75h22" stroke="currentColor" stroke-width="1.4"/><path d="M3 3h5.25v5.25H3zm11.5 0h5.25v5.25H14zM8.75 8.75H14V14H8.75zm11.5 0h5.25V14h-5.25zM3 14h5.25v5.25H3zm11.5 0h5.25v5.25H14zM8.75 19.75H14V25H8.75zm11.5 0h5.25V25h-5.25z" fill="currentColor" opacity=".16"/></svg></span>Board</button><button type="button" data-page="online"><span class="menu-icon" aria-hidden="true"><img class="swords-menu-image" src="data:image/webp;base64,UklGRg6VAABXRUJQVlA4WAoAAAAIAAAA/wMA/wMAVlA4IGgvAADwewGdASoA
 BAAEPj0eikUiIYh8vBAB4lpbvx0WH//OT/u7AtfluxX5OMH3zSvm3V/4uVtC
 /IHb2f7fv9J+Qf7l93Z7N9Tv2t6TsSn5r+Gfw35I/lB+IOwv8p8QL8W/n/93
@@ -1182,7 +1182,7 @@ if(!L.length)return c?'Checkmate – '+(cur.turn=='w'?'Black':'White')+' wins':'
 if(cur.half>=100)return'Draw available (50-move rule)';return w+' to move'+(c?' – check!':'')}
 function render(){const started=gameStarted||hist.length>0||run||!!flagged||!!ended;$('tsel').disabled=started;$('isel').disabled=started;$('cm').disabled=started;$('ci').disabled=started;$('swapColors').style.display=started?'none':'';const bd=$(puzzleMode?'puzzleBoard':'board');bd.innerHTML='';const L=legal(cur),tg=sel>=0?L.filter(m=>m.from==sel):[],last=hist.length?hist[hist.length-1].m:null,ks=inCheck(cur)?kingSq(cur,cur.turn):-1;
 for(let row=0;row<8;row++)for(let col=0;col<8;col++){const rk=flip?row:7-row,fl=flip?7-col:col,i=rk*8+fl,d=document.createElement('div');
-d.className='sq '+((rk+fl)%2?'l':'d')+(last&&(last.from==i||last.to==i)?' last':'')+(i==sel?' sel':'')+(i==ks?' chk':'');
+d.className='sq '+((rk+fl)%2?'l':'d')+(last&&(last.from==i||last.to==i)?' last':'')+(i==sel?' sel':'')+(i==ks?' chk':'')+(puzzleMode&&puzzleWrongSquares.includes(i)?' puzzle-wrong':'');
 const t=tg.find(m=>m.to==i);if(t)d.className+=' tg'+(cur.b[i]||t.flag=='ep'?' cap':'');
 if(cur.b[i]){const im=document.createElement('img');im.src=IMG[cur.b[i]];im.alt=cur.b[i];im.className='piece '+(cur.b[i][0]==='w'?'piece-white':'piece-black');d.appendChild(im)}
 if(col==0){const e=document.createElement('i');e.className='r';e.textContent=rk+1;d.appendChild(e)}
@@ -1393,7 +1393,7 @@ let puzzleMode=false,puzzleSolution=[],puzzleIndex=0,puzzleSide='w',puzzleSelect
 let puzzleRecentIds=[];try{puzzleRecentIds=JSON.parse(localStorage.getItem('chess_puzzle_recent')||'[]');if(!Array.isArray(puzzleRecentIds))puzzleRecentIds=[]}catch(e){puzzleRecentIds=[]}
 let puzzlePool=[],puzzlePoolDifficulty='',puzzleApiCooldownUntil=Number(localStorage.getItem('chess_puzzle_api_cooldown')||0);try{const cached=JSON.parse(localStorage.getItem('chess_puzzle_pool')||'null');if(cached&&Array.isArray(cached.items)){puzzlePool=cached.items;puzzlePoolDifficulty=cached.difficulty||''}}catch(e){}
 let puzzleWrong=0,puzzleHinted=false,puzzleScore={solved:0,firstTry:0,hints:0,reveals:0,wrong:0,timedOut:0};
-let puzzleTimerInterval=null,puzzleDeadline=0,puzzleTimedActive=false;
+let puzzleTimerInterval=null,puzzleDeadline=0,puzzleTimedActive=false,puzzleWrongSquares=[];
 try{const saved=JSON.parse(localStorage.getItem('chess_puzzle_score')||'null');if(saved&&typeof saved==='object')puzzleScore={...puzzleScore,...saved}}catch(e){}
 const puzzleCongrats=['Brilliant solve! You spotted the tactic.','Excellent work! Another puzzle conquered.','Fantastic calculation — well played!','Nice one! Your chess vision is improving.','Outstanding! You found the winning idea.','Great job! That was a clever solution.','Solved! Your tactical instincts are sharp.','Wonderful play — keep that streak going!','Perfectly found! You saw the key move.','That’s the way! A beautiful puzzle solution.'];
 function savePuzzleScore(){try{localStorage.setItem('chess_puzzle_score',JSON.stringify(puzzleScore))}catch(e){}}
@@ -1411,7 +1411,7 @@ function puzzleFen(fen){
  return {b,turn:parts[1]==='b'?'b':'w',c:{wK:+rights.includes('K'),wQ:+rights.includes('Q'),bK:+rights.includes('k'),bQ:+rights.includes('q')},ep:parts[3]&&parts[3]!=='-'?((Number(parts[3][1])-1)*8+'abcdefgh'.indexOf(parts[3][0])):-1,half:+parts[4]||0,full:+parts[5]||1};
 }
 function uciMove(state,uci){const from='abcdefgh'.indexOf(uci[0])+(Number(uci[1])-1)*8,to='abcdefgh'.indexOf(uci[2])+(Number(uci[3])-1)*8,promo=uci[4]?.toUpperCase(),m=legal(state).find(x=>x.from===from&&x.to===to&&(!promo||x.promo===promo));return m||null}
-function setPuzzleStatus(t){const e=$('puzzleStatus');if(e)e.textContent=t}
+function setPuzzleStatus(t){const e=$('puzzleStatus');if(e){e.textContent=t;e.classList.toggle('puzzle-error',/^✖/.test(t))}}
 function puzzlePositionFromPgn(game,puzzle){
  if(puzzle.fen)return puzzleFen(puzzle.fen);
  let state=init(),tokens=String(game?.pgn||'').replace(/\[[^\]]*\]/g,' ').replace(/\{[^}]*\}/g,' ').replace(/\([^)]*\)/g,' ').replace(/\$\d+/g,' ').split(/\s+/).filter(Boolean).map(x=>x.replace(/^\d+\.(?:\.\.)?/,'')).filter(x=>x&&!/^\d+\.{1,3}$/.test(x)&&!['1-0','0-1','1/2-1/2','*'].includes(x));
@@ -1458,10 +1458,11 @@ function puzzleClick(i){
   if(puzzleBusy||cur.turn!==puzzleSide)return;
  const L=legal(cur);
  if(puzzleSelection<0){if(cur.b[i]?.[0]===cur.turn){puzzleSelection=i;sel=i;render()}return}
- const m=L.find(x=>x.from===puzzleSelection&&x.to===i);puzzleSelection=-1;sel=-1;
- if(!m){render();return}
+ const from=puzzleSelection,m=L.find(x=>x.from===from&&x.to===i);puzzleSelection=-1;sel=-1;
+ if(!m){puzzleWrongSquares=[from,i];setPuzzleStatus('✖ Illegal move — that piece cannot move to this square. Try again.');render();const marked=puzzleWrongSquares;setTimeout(()=>{if(puzzleWrongSquares===marked){puzzleWrongSquares=[];render()}},900);return}
  const uci=sqn(m.from)+sqn(m.to)+(m.promo?m.promo.toLowerCase():'');
- if(uci!==puzzleSolution[puzzleIndex]){puzzleWrong++;puzzleScore.wrong++;savePuzzleScore();setPuzzleStatus('Not quite — try another move.');render();return}
+ if(uci!==puzzleSolution[puzzleIndex]){puzzleWrong++;puzzleScore.wrong++;savePuzzleScore();puzzleWrongSquares=[m.from,m.to];setPuzzleStatus('✖ Wrong move — that is not the puzzle solution. Try a different move.');render();const marked=puzzleWrongSquares;setTimeout(()=>{if(puzzleWrongSquares===marked){puzzleWrongSquares=[];render()}},1100);return}
+ puzzleWrongSquares=[];
  cur=make(cur,m);puzzleIndex++;puzzleBusy=true;setPuzzleStatus('Correct!');render();
  if(puzzleIndex>=puzzleSolution.length){finishPuzzle();return}
  const reply=uciMove(cur,puzzleSolution[puzzleIndex]);
@@ -1470,7 +1471,7 @@ function puzzleClick(i){
 }
 function puzzleHint(){const u=puzzleSolution[puzzleIndex];if(!u)return;puzzleHinted=true;puzzleScore.hints++;savePuzzleScore();setPuzzleStatus('Hint: move the '+(cur.b['abcdefgh'.indexOf(u[0])+(+u[1]-1)*8]||'piece')+' from '+u.slice(0,2)+'.')}
 function puzzleReveal(){if(!puzzleSolution.length)return;puzzleHinted=true;puzzleScore.reveals++;savePuzzleScore();setPuzzleStatus('Solution: '+puzzleSolution.slice(puzzleIndex).map(x=>x.slice(0,2)+'–'+x.slice(2,4)).join(', '));}
-function leavePuzzle(){stopPuzzleTimer();if(!puzzleMode)return;puzzleMode=false;if(puzzleOriginal){({cur,hist,sel,flip,pend,base,inc,T,run,last,flagged,ended,gameStarted}=puzzleOriginal);puzzleOriginal=null}puzzleSolution=[];puzzleIndex=0;render()}
+function leavePuzzle(){stopPuzzleTimer();if(!puzzleMode)return;puzzleMode=false;if(puzzleOriginal){({cur,hist,sel,flip,pend,base,inc,T,run,last,flagged,ended,gameStarted}=puzzleOriginal);puzzleOriginal=null}puzzleSolution=[];puzzleIndex=0;puzzleWrongSquares=[];render()}
 function startBotGame(){
  leavePuzzle();botElo=Number($('botElo').value||1000);botMode=true;botSide='b';ended='';flagged='';hist=[];cur=init();sel=-1;pend=null;flip=false;gameStarted=true;run=false;T={w:base,b:base};if($('bn'))$('bn').value='Stockfish ('+botElo+' Elo)';$('botStart').hidden=true;$('botStop').hidden=false;render();setTimeout(requestBotMove,200)
 }

@@ -1372,28 +1372,26 @@ function puzzleFen(fen){
 }
 function uciMove(state,uci){const from='abcdefgh'.indexOf(uci[0])+(Number(uci[1])-1)*8,to='abcdefgh'.indexOf(uci[2])+(Number(uci[3])-1)*8,promo=uci[4]?.toUpperCase(),m=legal(state).find(x=>x.from===from&&x.to===to&&(!promo||x.promo===promo));return m||null}
 function setPuzzleStatus(t){const e=$('puzzleStatus');if(e)e.textContent=t}
+function puzzlePositionFromPgn(game,puzzle){
+ if(puzzle.fen)return puzzleFen(puzzle.fen);
+ let state=init(),tokens=String(game?.pgn||'').replace(/\\[[^\\]]*\\]/g,' ').replace(/\\{[^}]*\\}/g,' ').replace(/\\([^)]*\\)/g,' ').replace(/\\$\\d+/g,' ').split(/\\s+/).filter(Boolean).map(x=>x.replace(/^\\d+\\.(?:\\.\\.)?/,'')).filter(x=>x&&!/^\\d+\\.{1,3}$/.test(x)&&!['1-0','0-1','1/2-1/2','*'].includes(x));
+ const plies=Math.min(tokens.length,Number(puzzle.initialPly||0)+1);
+ for(let i=0;i<plies;i++){const m=findSan(state,tokens[i]);if(!m)throw new Error('Could not reconstruct the puzzle position from its game.');state=make(state,m)}
+ return state;
+}
 async function loadPuzzle(){
  if(!puzzleMode){puzzleOriginal={cur,hist,sel,flip,pend,base,inc,T:{...T},run,last,flagged,ended,gameStarted};puzzleMode=true}
- puzzleBusy=true;puzzleSelection=-1;setPuzzleStatus('Finding a puzzle…');$('newPuzzle').disabled=true;$('puzzleHint').disabled=true;$('puzzleReveal').disabled=true;
+ puzzleBusy=true;puzzleSelection=-1;setPuzzleStatus('Finding a puzzle near your selected Elo…');$('newPuzzle').disabled=true;$('puzzleHint').disabled=true;$('puzzleReveal').disabled=true;
  try{
-  const res=await fetch('https://lichess.org/api/puzzle/next',{headers:{Accept:'application/json'}});
+  const target=Number($('puzzleElo').value||1000);
+  const res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=20',{headers:{Accept:'application/json'}});
   if(!res.ok)throw new Error('Puzzle service returned '+res.status);
-  const data=await res.json(),rating=Number(data.puzzle?.rating||1000),target=Number($('puzzleElo').value||1000);
-  // Request another puzzle until one is reasonably close to the selected rating.
-  let chosen=data;
-  for(let n=0;n<5&&Math.abs(rating-target)>260;n++){
-   const next=await fetch('https://lichess.org/api/puzzle/next',{headers:{Accept:'application/json'}});
-   if(!next.ok)break;const candidate=await next.json();
-   if(Math.abs(Number(candidate.puzzle?.rating||1000)-target)<Math.abs(Number(chosen.puzzle?.rating||1000)-target))chosen=candidate;
-  }
-  const p=chosen.puzzle,fen=chosen.game?.pgn?null:null;
+  const data=await res.json(),batch=Array.isArray(data.puzzles)?data.puzzles:[];
+  if(!batch.length)throw new Error('No puzzles were returned. Please try again.');
+  const chosen=batch.reduce((best,item)=>Math.abs(Number(item.puzzle?.rating||1500)-target)<Math.abs(Number(best.puzzle?.rating||1500)-target)?item:best,batch[0]);
+  const p=chosen.puzzle;
   if(!p||!Array.isArray(p.solution)||!p.solution.length)throw new Error('The puzzle response was incomplete.');
-  // The puzzle FEN is included in the game data returned by the puzzle endpoint.
-  const startFen=chosen.puzzle.fen||chosen.game?.fen||chosen.fen;
-  if(!startFen)throw new Error('The puzzle service did not provide a starting position.');
-  cur=puzzleFen(startFen);hist=[];flip=cur.turn==='b';const first=uciMove(cur,p.solution[0]);
-  if(!first)throw new Error('Could not load the puzzle starting move.');
-  cur=make(cur,first);puzzleSolution=p.solution.slice(1);puzzleIndex=0;puzzleSide=cur.turn;puzzleBusy=false;sel=-1;pend=null;ended='';flagged='';run=false;gameStarted=true;botMode=false;
+  cur=puzzlePositionFromPgn(chosen.game,p);hist=[];puzzleSolution=p.solution.slice();puzzleIndex=0;puzzleSide=cur.turn;flip=cur.turn==='b';sel=-1;pend=null;ended='';flagged='';run=false;gameStarted=true;botMode=false;puzzleBusy=false;
   $('puzzleMeta').textContent='Puzzle rating: '+p.rating+' · Target: '+target+' · '+(p.themes||[]).slice(0,3).join(', ');
   setPuzzleStatus('Find the best move for '+(puzzleSide==='w'?'White':'Black')+'.');
   $('puzzleHint').disabled=false;$('puzzleReveal').disabled=false;render();

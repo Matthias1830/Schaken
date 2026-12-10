@@ -1382,6 +1382,7 @@ $('theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'
 
 /* Adjustable Elo tactics and local Stockfish opponent. */
 let puzzleMode=false,puzzleSolution=[],puzzleIndex=0,puzzleSide='w',puzzleSelection=-1,puzzleBusy=false,puzzleOriginal=null,botMode=false,botSide='b',botElo=1000,botThinking=false;
+let puzzleRecentIds=[];try{puzzleRecentIds=JSON.parse(localStorage.getItem('chess_puzzle_recent')||'[]');if(!Array.isArray(puzzleRecentIds))puzzleRecentIds=[]}catch(e){puzzleRecentIds=[]}
 let puzzleWrong=0,puzzleHinted=false,puzzleScore={solved:0,firstTry:0,hints:0,reveals:0,wrong:0};
 try{const saved=JSON.parse(localStorage.getItem('chess_puzzle_score')||'null');if(saved&&typeof saved==='object')puzzleScore={...puzzleScore,...saved}}catch(e){}
 const puzzleCongrats=['Brilliant solve! You spotted the tactic.','Excellent work! Another puzzle conquered.','Fantastic calculation — well played!','Nice one! Your chess vision is improving.','Outstanding! You found the winning idea.','Great job! That was a clever solution.','Solved! Your tactical instincts are sharp.','Wonderful play — keep that streak going!','Perfectly found! You saw the key move.','That’s the way! A beautiful puzzle solution.'];
@@ -1410,12 +1411,17 @@ async function loadPuzzle(){
  puzzleBusy=true;puzzleSelection=-1;puzzleWrong=0;puzzleHinted=false;$('puzzlePopup').hidden=true;setPuzzleStatus('Finding a puzzle near your selected Elo…');$('newPuzzle').disabled=true;$('puzzleHint').disabled=true;$('puzzleReveal').disabled=true;
  try{
   const target=Number($('puzzleElo').value||1000),difficulty=target<700?'easiest':target<1100?'easier':target<1650?'normal':target<2050?'harder':'hardest';
-  const res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}});
+  const res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty+'&fresh='+Date.now(),{headers:{Accept:'application/json'},cache:'no-store'});
   if(!res.ok)throw new Error('Puzzle service returned '+res.status);
   const data=await res.json(),batch=Array.isArray(data.puzzles)?data.puzzles:[];
   if(!batch.length)throw new Error('No puzzles were returned. Please try again.');
-  const chosen=batch.reduce((best,item)=>Math.abs(Number(item.puzzle?.rating||1500)-target)<Math.abs(Number(best.puzzle?.rating||1500)-target)?item:best,batch[0]);
+  const freshBatch=batch.filter(item=>item.puzzle?.id&&!puzzleRecentIds.includes(item.puzzle.id));
+  const candidates=freshBatch.length?freshBatch:batch;
+  const bestDistance=Math.min(...candidates.map(item=>Math.abs(Number(item.puzzle?.rating||1500)-target)));
+  const closest=candidates.filter(item=>Math.abs(Number(item.puzzle?.rating||1500)-target)===bestDistance);
+  const chosen=closest[Math.floor(Math.random()*closest.length)];
   const p=chosen.puzzle;
+  if(p.id){puzzleRecentIds=[p.id,...puzzleRecentIds.filter(id=>id!==p.id)].slice(0,30);try{localStorage.setItem('chess_puzzle_recent',JSON.stringify(puzzleRecentIds))}catch(e){}}
   if(!p||!Array.isArray(p.solution)||!p.solution.length)throw new Error('The puzzle response was incomplete.');
   cur=puzzlePositionFromPgn(chosen.game,p);hist=[];puzzleSolution=p.solution.slice();puzzleIndex=0;puzzleSide=cur.turn;flip=cur.turn==='b';sel=-1;pend=null;ended='';flagged='';run=false;gameStarted=true;botMode=false;puzzleBusy=false;
   $('puzzleMeta').textContent='Puzzle rating: '+p.rating+' · Target: '+target+' · '+(p.themes||[]).slice(0,3).join(', ');

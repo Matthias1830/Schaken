@@ -1383,7 +1383,7 @@ $('theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'
 /* Adjustable Elo tactics and local Stockfish opponent. */
 let puzzleMode=false,puzzleSolution=[],puzzleIndex=0,puzzleSide='w',puzzleSelection=-1,puzzleBusy=false,puzzleOriginal=null,botMode=false,botSide='b',botElo=1000,botThinking=false;
 let puzzleRecentIds=[];try{puzzleRecentIds=JSON.parse(localStorage.getItem('chess_puzzle_recent')||'[]');if(!Array.isArray(puzzleRecentIds))puzzleRecentIds=[]}catch(e){puzzleRecentIds=[]}
-let puzzlePool=[],puzzlePoolDifficulty='';try{const cached=JSON.parse(localStorage.getItem('chess_puzzle_pool')||'null');if(cached&&Array.isArray(cached.items)){puzzlePool=cached.items;puzzlePoolDifficulty=cached.difficulty||''}}catch(e){}
+let puzzlePool=[],puzzlePoolDifficulty='',puzzleApiCooldownUntil=Number(localStorage.getItem('chess_puzzle_api_cooldown')||0);try{const cached=JSON.parse(localStorage.getItem('chess_puzzle_pool')||'null');if(cached&&Array.isArray(cached.items)){puzzlePool=cached.items;puzzlePoolDifficulty=cached.difficulty||''}}catch(e){}
 let puzzleWrong=0,puzzleHinted=false,puzzleScore={solved:0,firstTry:0,hints:0,reveals:0,wrong:0,timedOut:0};
 let puzzleTimerInterval=null,puzzleDeadline=0,puzzleTimedActive=false;
 try{const saved=JSON.parse(localStorage.getItem('chess_puzzle_score')||'null');if(saved&&typeof saved==='object')puzzleScore={...puzzleScore,...saved}}catch(e){}
@@ -1418,31 +1418,36 @@ async function loadPuzzle(){
  try{
   const target=Number($('puzzleElo').value||1000),difficulty=target<700?'easiest':target<1100?'easier':target<1650?'normal':target<2050?'harder':'hardest';
   if(puzzlePoolDifficulty!==difficulty||!puzzlePool.length){
-   let res=null,batch=[];
-   for(let attempt=0;attempt<3;attempt++){
-    try{res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}})}catch(e){res=null}
-    if(res&&res.ok){const data=await res.json();batch=Array.isArray(data.puzzles)?data.puzzles:[];if(batch.length)break}
-    if(attempt<2){
-     const retry=Number(res?.headers?.get('Retry-After')||0);
-     await new Promise(resolve=>setTimeout(resolve,Math.max(retry*1000,2000*(attempt+1))));
-    }
+   let batch=[];
+   if(Date.now()<puzzleApiCooldownUntil)throw new Error('Lichess recently rate-limited puzzle requests. Please wait '+Math.ceil((puzzleApiCooldownUntil-Date.now())/1000)+' seconds before trying again.');
+   let res=null;
+   try{res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}})}catch(e){}
+   if(res&&res.ok){
+    const data=await res.json();batch=Array.isArray(data.puzzles)?data.puzzles:[];
+   }else if(res&&res.status===429){
+    // Lichess asks API clients to wait a full minute after a 429.
+    puzzleApiCooldownUntil=Date.now()+60000;
+    try{localStorage.setItem('chess_puzzle_api_cooldown',String(puzzleApiCooldownUntil))}catch(e){}
    }
-   // The batch endpoint can temporarily rate-limit anonymous visitors. Fall back
-   // to Lichess's daily puzzle so the puzzles page remains usable.
    if(!batch.length){
+    // Daily puzzle is a one-per-day fallback; never serve it twice.
     let dailyResponse=null;
     try{dailyResponse=await fetch('https://lichess.org/api/puzzle/daily',{headers:{Accept:'application/json'}})}catch(e){}
     if(dailyResponse&&dailyResponse.ok){
      const daily=await dailyResponse.json();
-     if(daily?.puzzle?.solution?.length&&daily?.game?.pgn)batch=[daily];
+     const dailyId=daily?.puzzle?.id;
+     if(dailyId&&!puzzleRecentIds.includes(dailyId)&&daily?.puzzle?.solution?.length&&daily?.game?.pgn)batch=[daily];
     }
    }
-   if(!batch.length)throw new Error('Lichess is temporarily rate-limiting puzzle requests. Please wait a minute and try again.');
+   if(!batch.length){
+    if(puzzleApiCooldownUntil>Date.now())throw new Error('Lichess is temporarily rate-limiting requests. Please wait one minute; the same daily puzzle will not be repeated.');
+    throw new Error('No new puzzle is available right now. Please try again shortly.');
+   }
    puzzlePool=batch;puzzlePoolDifficulty=difficulty;
    try{localStorage.setItem('chess_puzzle_pool',JSON.stringify({difficulty:puzzlePoolDifficulty,items:puzzlePool}))}catch(e){}
   }
-  const freshBatch=puzzlePool.filter(item=>item.puzzle?.id&&!puzzleRecentIds.includes(item.puzzle.id));
-  const candidates=freshBatch.length?freshBatch:puzzlePool;
+  const candidates=puzzlePool.filter(item=>item.puzzle?.id&&!puzzleRecentIds.includes(item.puzzle.id));
+  if(!candidates.length)throw new Error('You have used all puzzles in this saved batch. Please wait for a fresh Lichess batch rather than repeating an old puzzle.');
   const bestDistance=Math.min(...candidates.map(item=>Math.abs(Number(item.puzzle?.rating||1500)-target)));
   const closest=candidates.filter(item=>Math.abs(Number(item.puzzle?.rating||1500)-target)===bestDistance);
   const chosen=closest[Math.floor(Math.random()*closest.length)];

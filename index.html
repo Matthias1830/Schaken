@@ -1338,7 +1338,7 @@ const si=dragBoard.querySelector('[data-i="'+dragFrom+'"] img');if(si)si.style.o
 const w=parseFloat(ghost.style.width);ghost.style.left=(e.clientX-w/2)+'px';ghost.style.top=(e.clientY-w/2)+'px'});
 const endDrag=(e,drop)=>{if(dragFrom<0)return;const from=dragFrom,board=dragBoard;dragFrom=-1;if(!dragging)return;dragging=false;if(ghost){ghost.remove();ghost=null}suppress=true;setTimeout(()=>suppress=false,0);
 const el=drop?document.elementFromPoint(e.clientX,e.clientY):null,q=el&&el.closest?el.closest(board.id==='puzzleBoard'?'#puzzleBoard .sq':'#board .sq'):null;
-if(q&&+q.dataset.i!==from){sel=from;if(board.id==='puzzleBoard'){puzzleSelection=from;puzzleClick(+q.dataset.i)}else click(+q.dataset.i)}else render()};
+if(q&&+q.dataset.i!==from){const to=+q.dataset.i;sel=from;if(board.id==='puzzleBoard'){puzzleSelection=from;puzzleClick(to)}else if(myColor&&cur.turn!==myColor&&!reviewing&&!pend&&!flagged&&!ended&&cur.b[from]&&cur.b[from][0]===myColor&&(!cur.b[to]||cur.b[to][0]!==myColor)){pre={from,to};sel=-1;render()}else click(to)}else render()};
 window.addEventListener('pointerup',e=>endDrag(e,true));window.addEventListener('pointercancel',e=>endDrag(e,false));
 window.addEventListener('pointerup',e=>{if(ds<0)return;const el=document.elementFromPoint(e.clientX,e.clientY),q=el&&el.closest?el.closest('.sq'):null;if(q)drawTo(ds,+q.dataset.i,e.shiftKey,e.ctrlKey);ds=-1});
 $('dm').onclick=()=>{drawMode=!drawMode;$('dm').textContent='Draw: '+(drawMode?'on':'off');$('board').style.touchAction=drawMode?'none':''};

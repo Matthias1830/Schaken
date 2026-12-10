@@ -1383,8 +1383,8 @@ async function loadPuzzle(){
  if(!puzzleMode){puzzleOriginal={cur,hist,sel,flip,pend,base,inc,T:{...T},run,last,flagged,ended,gameStarted};puzzleMode=true}
  puzzleBusy=true;puzzleSelection=-1;setPuzzleStatus('Finding a puzzle near your selected Elo…');$('newPuzzle').disabled=true;$('puzzleHint').disabled=true;$('puzzleReveal').disabled=true;
  try{
-  const target=Number($('puzzleElo').value||1000);
-  const res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=20',{headers:{Accept:'application/json'}});
+  const target=Number($('puzzleElo').value||1000),difficulty=target<700?'easiest':target<1100?'easier':target<1650?'normal':target<2050?'harder':'hardest';
+  const res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}});
   if(!res.ok)throw new Error('Puzzle service returned '+res.status);
   const data=await res.json(),batch=Array.isArray(data.puzzles)?data.puzzles:[];
   if(!batch.length)throw new Error('No puzzles were returned. Please try again.');

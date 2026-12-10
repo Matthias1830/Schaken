@@ -1414,50 +1414,33 @@ function puzzlePositionFromPgn(game,puzzle){
 async function loadPuzzle(){
  stopPuzzleTimer();
  if(!puzzleMode){puzzleOriginal={cur,hist,sel,flip,pend,base,inc,T:{...T},run,last,flagged,ended,gameStarted};puzzleMode=true}
- puzzleBusy=true;puzzleSelection=-1;puzzleWrong=0;puzzleHinted=false;$('puzzlePopup').hidden=true;setPuzzleStatus('Finding a puzzle near your selected Elo…');$('newPuzzle').disabled=true;$('puzzleHint').disabled=true;$('puzzleReveal').disabled=true;
+ puzzleBusy=true;puzzleSelection=-1;puzzleWrong=0;puzzleHinted=false;$('puzzlePopup').hidden=true;setPuzzleStatus('Finding a new puzzle near your selected Elo…');$('newPuzzle').disabled=true;$('puzzleHint').disabled=true;$('puzzleReveal').disabled=true;
  try{
-  const target=Number($('puzzleElo').value||1000),difficulty=target<700?'easiest':target<1100?'easier':target<1650?'normal':target<2050?'harder':'hardest';
-  if(puzzlePoolDifficulty!==difficulty||!puzzlePool.length){
-   let batch=[];
-   if(Date.now()<puzzleApiCooldownUntil)throw new Error('Lichess recently rate-limited puzzle requests. Please wait '+Math.ceil((puzzleApiCooldownUntil-Date.now())/1000)+' seconds before trying again.');
-   let res=null;
-   try{res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}})}catch(e){}
-   if(res&&res.ok){
-    const data=await res.json();batch=Array.isArray(data.puzzles)?data.puzzles:[];
-   }else if(res&&res.status===429){
-    // Lichess asks API clients to wait a full minute after a 429.
-    puzzleApiCooldownUntil=Date.now()+60000;
-    try{localStorage.setItem('chess_puzzle_api_cooldown',String(puzzleApiCooldownUntil))}catch(e){}
-   }
-   if(!batch.length){
-    // Daily puzzle is a one-per-day fallback; never serve it twice.
-    let dailyResponse=null;
-    try{dailyResponse=await fetch('https://lichess.org/api/puzzle/daily',{headers:{Accept:'application/json'}})}catch(e){}
-    if(dailyResponse&&dailyResponse.ok){
-     const daily=await dailyResponse.json();
-     const dailyId=daily?.puzzle?.id;
-     if(dailyId&&!puzzleRecentIds.includes(dailyId)&&daily?.puzzle?.solution?.length&&daily?.game?.pgn)batch=[daily];
-    }
-   }
-   if(!batch.length){
-    if(puzzleApiCooldownUntil>Date.now())throw new Error('Lichess is temporarily rate-limiting requests. Please wait one minute; the same daily puzzle will not be repeated.');
-    throw new Error('No new puzzle is available right now. Please try again shortly.');
-   }
-   puzzlePool=batch;puzzlePoolDifficulty=difficulty;
-   try{localStorage.setItem('chess_puzzle_pool',JSON.stringify({difficulty:puzzlePoolDifficulty,items:puzzlePool}))}catch(e){}
+  const target=Number($('puzzleElo').value||1000);
+  let chosen=null;
+  // Use a separate puzzle host backed by the public Lichess puzzle database.
+  // Request a fresh random puzzle and reject IDs already shown to this browser.
+  for(let attempt=0;attempt<5;attempt++){
+   const url='https://chess.mauriulloa.com/v1/puzzles/random?rating='+encodeURIComponent(target)+'&tolerance=180';
+   const res=await fetch(url,{headers:{Accept:'application/json'}});
+   if(res.status===429)throw new Error('The puzzle provider is busy. Please wait a minute and try again.');
+   if(!res.ok)throw new Error('Puzzle provider returned '+res.status+'.');
+   const data=await res.json();
+   const candidate=data?.puzzle||data;
+   if(!candidate?.id||!candidate?.positionFen)throw new Error('The puzzle provider returned an incomplete puzzle.');
+   if(!puzzleRecentIds.includes(String(candidate.id))){chosen=candidate;break}
   }
-  const candidates=puzzlePool.filter(item=>item.puzzle?.id&&!puzzleRecentIds.includes(item.puzzle.id));
-  if(!candidates.length)throw new Error('You have used all puzzles in this saved batch. Please wait for a fresh Lichess batch rather than repeating an old puzzle.');
-  const bestDistance=Math.min(...candidates.map(item=>Math.abs(Number(item.puzzle?.rating||1500)-target)));
-  const closest=candidates.filter(item=>Math.abs(Number(item.puzzle?.rating||1500)-target)===bestDistance);
-  const chosen=closest[Math.floor(Math.random()*closest.length)];
-  const p=chosen.puzzle;
-  puzzlePool=puzzlePool.filter(item=>item.puzzle?.id!==p?.id);
-  try{localStorage.setItem('chess_puzzle_pool',JSON.stringify({difficulty:puzzlePoolDifficulty,items:puzzlePool}))}catch(e){}
-  if(p.id){puzzleRecentIds=[p.id,...puzzleRecentIds.filter(id=>id!==p.id)].slice(0,30);try{localStorage.setItem('chess_puzzle_recent',JSON.stringify(puzzleRecentIds))}catch(e){}}
-  if(!p||!Array.isArray(p.solution)||!p.solution.length)throw new Error('The puzzle response was incomplete.');
-  cur=puzzlePositionFromPgn(chosen.game,p);hist=[];puzzleSolution=p.solution.slice();puzzleIndex=0;puzzleSide=cur.turn;flip=cur.turn==='b';sel=-1;pend=null;ended='';flagged='';run=false;gameStarted=true;botMode=false;puzzleBusy=false;
-  $('puzzleMeta').textContent='Puzzle rating: '+p.rating+' · Target: '+target+' · '+(p.themes||[]).slice(0,3).join(', ');
+  if(!chosen)throw new Error('Could not find an unseen puzzle. Please try again.');
+  const solutionResponse=await fetch('https://chess.mauriulloa.com/v1/puzzles/'+encodeURIComponent(chosen.id)+'/solution',{headers:{Accept:'application/json'}});
+  if(solutionResponse.status===429)throw new Error('The puzzle provider is busy. Please wait a minute and try again.');
+  if(!solutionResponse.ok)throw new Error('Could not retrieve the puzzle solution ('+solutionResponse.status+').');
+  const solutionData=await solutionResponse.json();
+  const solution=solutionData?.solution||solutionData?.moves;
+  if(!Array.isArray(solution)||!solution.length)throw new Error('The puzzle solution was incomplete.');
+  cur=puzzleFen(chosen.positionFen);hist=[];puzzleSolution=solution.slice();puzzleIndex=0;puzzleSide=cur.turn;flip=cur.turn==='b';sel=-1;pend=null;ended='';flagged='';run=false;gameStarted=true;botMode=false;puzzleBusy=false;
+  puzzleRecentIds=[String(chosen.id),...puzzleRecentIds].slice(0,100);
+  try{localStorage.setItem('chess_puzzle_recent',JSON.stringify(puzzleRecentIds))}catch(e){}
+  $('puzzleMeta').textContent='Puzzle rating: '+(chosen.rating||'—')+' · Target: '+target+' · '+(chosen.themes||[]).slice(0,3).join(', ');
   setPuzzleStatus('Find the best move for '+(puzzleSide==='w'?'White':'Black')+'.');
   $('puzzleHint').disabled=false;$('puzzleReveal').disabled=false;render();startPuzzleTimer();
  }catch(e){puzzleBusy=false;setPuzzleStatus('Could not load a puzzle: '+(e.message||e));}

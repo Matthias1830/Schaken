@@ -1418,18 +1418,28 @@ async function loadPuzzle(){
  try{
   const target=Number($('puzzleElo').value||1000),difficulty=target<700?'easiest':target<1100?'easier':target<1650?'normal':target<2050?'harder':'hardest';
   if(puzzlePoolDifficulty!==difficulty||!puzzlePool.length){
-   let res=null;
+   let res=null,batch=[];
    for(let attempt=0;attempt<3;attempt++){
-    res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}});
-    if(res.status!==429)break;
-    const retry=Number(res.headers.get('Retry-After')||0);
-    if(attempt===2)throw new Error('Lichess is temporarily rate-limiting puzzle requests. Please wait a minute and try again.');
-    await new Promise(resolve=>setTimeout(resolve,Math.max(retry*1000,1500*(attempt+1))));
+    try{res=await fetch('https://lichess.org/api/puzzle/batch/mix?nb=50&difficulty='+difficulty,{headers:{Accept:'application/json'}})}catch(e){res=null}
+    if(res&&res.ok){const data=await res.json();batch=Array.isArray(data.puzzles)?data.puzzles:[];if(batch.length)break}
+    if(attempt<2){
+     const retry=Number(res?.headers?.get('Retry-After')||0);
+     await new Promise(resolve=>setTimeout(resolve,Math.max(retry*1000,2000*(attempt+1))));
+    }
    }
-   if(!res||!res.ok)throw new Error('Puzzle service returned '+(res?res.status:'no response'));
-   const data=await res.json(),batch=Array.isArray(data.puzzles)?data.puzzles:[];
-   if(!batch.length)throw new Error('No puzzles were returned. Please try again.');
+   // The batch endpoint can temporarily rate-limit anonymous visitors. Fall back
+   // to Lichess's daily puzzle so the puzzles page remains usable.
+   if(!batch.length){
+    let dailyResponse=null;
+    try{dailyResponse=await fetch('https://lichess.org/api/puzzle/daily',{headers:{Accept:'application/json'}})}catch(e){}
+    if(dailyResponse&&dailyResponse.ok){
+     const daily=await dailyResponse.json();
+     if(daily?.puzzle?.solution?.length&&daily?.game?.pgn)batch=[daily];
+    }
+   }
+   if(!batch.length)throw new Error('Lichess is temporarily rate-limiting puzzle requests. Please wait a minute and try again.');
    puzzlePool=batch;puzzlePoolDifficulty=difficulty;
+   try{localStorage.setItem('chess_puzzle_pool',JSON.stringify({difficulty:puzzlePoolDifficulty,items:puzzlePool}))}catch(e){}
   }
   const freshBatch=puzzlePool.filter(item=>item.puzzle?.id&&!puzzleRecentIds.includes(item.puzzle.id));
   const candidates=freshBatch.length?freshBatch:puzzlePool;

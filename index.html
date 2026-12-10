@@ -1438,8 +1438,8 @@ function puzzleClick(i){
  if(!reply){puzzleBusy=false;setPuzzleStatus('Puzzle line ended.');return}
  setTimeout(()=>{cur=make(cur,reply);puzzleIndex++;puzzleBusy=false;if(puzzleIndex>=puzzleSolution.length)finishPuzzle();else setPuzzleStatus('Your turn — find the next move.');render()},450)
 }
-function puzzleHint(){const u=puzzleSolution[puzzleIndex];if(!u)return;if(!puzzleHinted){puzzleHinted=true;puzzleScore.hints++;savePuzzleScore()}setPuzzleStatus('Hint: move the '+(cur.b['abcdefgh'.indexOf(u[0])+(+u[1]-1)*8]||'piece')+' from '+u.slice(0,2)+'.')}
-function puzzleReveal(){if(!puzzleSolution.length)return;puzzleScore.reveals++;savePuzzleScore();setPuzzleStatus('Solution: '+puzzleSolution.slice(puzzleIndex).map(x=>x.slice(0,2)+'–'+x.slice(2,4)).join(', '));}
+function puzzleHint(){const u=puzzleSolution[puzzleIndex];if(!u)return;puzzleHinted=true;puzzleScore.hints++;savePuzzleScore();setPuzzleStatus('Hint: move the '+(cur.b['abcdefgh'.indexOf(u[0])+(+u[1]-1)*8]||'piece')+' from '+u.slice(0,2)+'.')}
+function puzzleReveal(){if(!puzzleSolution.length)return;puzzleHinted=true;puzzleScore.reveals++;savePuzzleScore();setPuzzleStatus('Solution: '+puzzleSolution.slice(puzzleIndex).map(x=>x.slice(0,2)+'–'+x.slice(2,4)).join(', '));}
 function leavePuzzle(){if(!puzzleMode)return;puzzleMode=false;if(puzzleOriginal){({cur,hist,sel,flip,pend,base,inc,T,run,last,flagged,ended,gameStarted}=puzzleOriginal);puzzleOriginal=null}puzzleSolution=[];puzzleIndex=0;render()}
 function startBotGame(){
  leavePuzzle();botElo=Number($('botElo').value||1000);botMode=true;botSide='b';ended='';flagged='';hist=[];cur=init();sel=-1;pend=null;flip=false;gameStarted=true;run=false;T={w:base,b:base};if($('bn'))$('bn').value='Stockfish ('+botElo+' Elo)';$('botStart').hidden=true;$('botStop').hidden=false;render();setTimeout(requestBotMove,200)

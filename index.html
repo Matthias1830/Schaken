@@ -1447,12 +1447,41 @@ async function loadPuzzle(){
  finally{$('newPuzzle').disabled=false}
 }
 let puzzleDrag=null,puzzleDragMoved=false,puzzleDragSuppressClick=false;
- const puzzleBoardEl=$('puzzleBoard');
- puzzleBoardEl.addEventListener('pointerdown',e=>{if(!puzzleMode||puzzleBusy||cur.turn!==puzzleSide)return;const sq=e.target.closest('.sq');if(!sq)return;const from=Number(sq.dataset.i),piece=sq.querySelector('img.piece');if(!cur.b[from]||cur.b[from][0]!==puzzleSide||!piece)return;const rect=sq.getBoundingClientRect(),ghost=piece.cloneNode(true);ghost.style.cssText='position:fixed;left:'+(e.clientX-rect.width/2)+'px;top:'+(e.clientY-rect.height/2)+'px;width:'+rect.width+'px;height:'+rect.height+'px;pointer-events:none;z-index:99999;filter:drop-shadow(0 3px 5px #0006);transform:scale(1.08)';document.body.appendChild(ghost);piece.style.opacity='.22';puzzleDrag={id:e.pointerId,from,x:e.clientX,y:e.clientY,piece,ghost};puzzleDragMoved=false;try{puzzleBoardEl.setPointerCapture(e.pointerId)}catch(err){}});
- puzzleBoardEl.addEventListener('pointermove',e=>{if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;if(Math.hypot(e.clientX-puzzleDrag.x,e.clientY-puzzleDrag.y)>8)puzzleDragMoved=true;const g=puzzleDrag.ghost;g.style.left=(e.clientX-g.offsetWidth/2)+'px';g.style.top=(e.clientY-g.offsetHeight/2)+'px'});
- puzzleBoardEl.addEventListener('pointerup',e=>{if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;const drag=puzzleDrag;puzzleDrag=null;if(!puzzleDragMoved){drag.piece.style.opacity='';drag.ghost.remove();return}const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');if(!target){drag.piece.style.opacity='';drag.ghost.remove();render();return}const to=Number(target.dataset.i),rect=target.getBoundingClientRect(),g=drag.ghost;g.style.transition='left 150ms ease, top 150ms ease, transform 150ms ease';g.style.left=(rect.left+(rect.width-g.offsetWidth)/2)+'px';g.style.top=(rect.top+(rect.height-g.offsetHeight)/2)+'px';g.style.transform='scale(1)';drag.piece.style.opacity='';puzzleDragSuppressClick=true;e.preventDefault();setTimeout(()=>{g.remove();puzzleSelection=drag.from;sel=drag.from;puzzleClick(to)},155)});
- puzzleBoardEl.addEventListener('pointercancel',()=>{if(puzzleDrag){puzzleDrag.piece.style.opacity='';puzzleDrag.ghost.remove()}puzzleDrag=null;puzzleDragMoved=false});
- function puzzleClick(i){
+  const puzzleBoardEl=$('puzzleBoard');
+  // Same hybrid interaction as the normal board: clicks select/move; drags drop on a square.
+  puzzleBoardEl.addEventListener('pointerdown',e=>{
+   if(!puzzleMode||puzzleBusy||cur.turn!==puzzleSide||e.button!==0)return;
+   const square=e.target.closest('.sq');if(!square)return;
+   const from=Number(square.dataset.i),piece=square.querySelector('img.piece');
+   if(!cur.b[from]||cur.b[from][0]!==puzzleSide||!piece)return;
+   puzzleDrag={id:e.pointerId,from,x:e.clientX,y:e.clientY,piece,ghost:null};puzzleDragMoved=false;
+  });
+  window.addEventListener('pointermove',e=>{
+   if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;
+   if(!puzzleDragMoved&&Math.hypot(e.clientX-puzzleDrag.x,e.clientY-puzzleDrag.y)<7)return;
+   if(!puzzleDragMoved){
+    puzzleDragMoved=true;
+    const rect=puzzleDrag.piece.getBoundingClientRect(),ghost=puzzleDrag.piece.cloneNode(true);
+    ghost.style.cssText='position:fixed;left:'+(e.clientX-rect.width/2)+'px;top:'+(e.clientY-rect.height/2)+'px;width:'+rect.width+'px;height:'+rect.height+'px;pointer-events:none;z-index:1000;filter:drop-shadow(0 3px 5px #0006)';
+    document.body.appendChild(ghost);puzzleDrag.ghost=ghost;puzzleDrag.piece.style.opacity='.3';
+   }
+   const g=puzzleDrag.ghost;g.style.left=(e.clientX-g.offsetWidth/2)+'px';g.style.top=(e.clientY-g.offsetHeight/2)+'px';
+  });
+  const finishPuzzleDrag=(e,drop)=>{
+   if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;
+   const drag=puzzleDrag;puzzleDrag=null;
+   if(!puzzleDragMoved)return;
+   if(drag.ghost)drag.ghost.remove();drag.piece.style.opacity='';
+   const hit=drop?document.elementFromPoint(e.clientX,e.clientY):null;
+   const target=hit&&hit.closest?hit.closest('#puzzleBoard .sq'):null;
+   puzzleDragSuppressClick=true;setTimeout(()=>{puzzleDragSuppressClick=false},0);
+   if(target&&Number(target.dataset.i)!==drag.from){
+    puzzleSelection=drag.from;sel=drag.from;puzzleClick(Number(target.dataset.i));
+   }else render();
+  };
+  window.addEventListener('pointerup',e=>finishPuzzleDrag(e,true));
+  window.addEventListener('pointercancel',e=>finishPuzzleDrag(e,false));
+  function puzzleClick(i){
   if(puzzleDragSuppressClick){puzzleDragSuppressClick=false;return}
   if(puzzleBusy||cur.turn!==puzzleSide)return;
  const L=legal(cur);

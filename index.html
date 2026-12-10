@@ -1446,8 +1446,15 @@ async function loadPuzzle(){
  }catch(e){puzzleBusy=false;setPuzzleStatus('Could not load a puzzle: '+(e.message||e));}
  finally{$('newPuzzle').disabled=false}
 }
-function puzzleClick(i){
- if(puzzleBusy||cur.turn!==puzzleSide)return;
+let puzzleDrag=null,puzzleDragMoved=false,puzzleDragSuppressClick=false;
+ const puzzleBoardEl=$('puzzleBoard');
+ puzzleBoardEl.addEventListener('pointerdown',e=>{if(!puzzleMode||puzzleBusy||cur.turn!==puzzleSide)return;const sq=e.target.closest('.sq');if(!sq)return;const from=Number(sq.dataset.i);if(!cur.b[from]||cur.b[from][0]!==puzzleSide)return;puzzleDrag={id:e.pointerId,from,x:e.clientX,y:e.clientY};puzzleDragMoved=false});
+ puzzleBoardEl.addEventListener('pointermove',e=>{if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;if(Math.hypot(e.clientX-puzzleDrag.x,e.clientY-puzzleDrag.y)>8)puzzleDragMoved=true});
+ puzzleBoardEl.addEventListener('pointerup',e=>{if(!puzzleDrag||e.pointerId!==puzzleDrag.id)return;const drag=puzzleDrag;puzzleDrag=null;if(!puzzleDragMoved)return;const target=document.elementFromPoint(e.clientX,e.clientY)?.closest('.sq');puzzleDragSuppressClick=true;if(target){const to=Number(target.dataset.i);puzzleSelection=drag.from;sel=drag.from;puzzleClick(to)}else render();e.preventDefault()});
+ puzzleBoardEl.addEventListener('pointercancel',()=>{puzzleDrag=null;puzzleDragMoved=false});
+ function puzzleClick(i){
+  if(puzzleDragSuppressClick){puzzleDragSuppressClick=false;return}
+  if(puzzleBusy||cur.turn!==puzzleSide)return;
  const L=legal(cur);
  if(puzzleSelection<0){if(cur.b[i]?.[0]===cur.turn){puzzleSelection=i;sel=i;render()}return}
  const m=L.find(x=>x.from===puzzleSelection&&x.to===i);puzzleSelection=-1;sel=-1;

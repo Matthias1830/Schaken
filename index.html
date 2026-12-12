@@ -1798,6 +1798,16 @@ async function openFriendProfile(friendId){
   const close=document.createElement('button');close.textContent='Close';close.onclick=()=>{box.hidden=true;box.dataset.userId=''};box.append(head,state,joined,stats,close)
  }catch(e){box.textContent='Could not load profile: '+(e.message||e)}
 }
+async function setChallengeBoardNames(opponentId){
+ const ownName=myProfileData?.username||sbUser?.user_metadata?.username||profileName||'Player';
+ const result=await sbClient.from('profiles').select('username').eq('id',opponentId).maybeSingle();
+ if(result.error)throw result.error;
+ profileName=ownName;
+ opponentName=result.data?.username||socialUsername(opponentId)||'Friend';
+ $('wn').value=profileName;
+ $('bn').value=opponentName;
+ save();
+}
 function currentTimeControl(){const mins=Math.round(base/60000),seconds=Math.round(inc/1000);return base?mins+'+'+seconds:'No clock'}
 async function createFriendChallenge(friendId){
  if(!sbUser){socialMessage('Log in first.',true);return}
@@ -1812,6 +1822,7 @@ async function respondChallenge(id,status){
   }
   const challenge=socialChallenges.find(c=>c.id===id);
   if(!challenge)throw new Error('Challenge not found. Refresh and try again.');
+  await setChallengeBoardNames(challenge.sender_id);
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
   // Save acceptance while the Friends page is still visible, so any database error is shown there.
   const accepted=await sbClient.from('challenges').update({status:'accepted',recipient_peer_id:null}).eq('id',id).eq('recipient_id',sbUser.id).eq('status','pending').select('id,status').maybeSingle();
@@ -1853,6 +1864,7 @@ async function joinAcceptedChallenge(c){
  if(!c||!c.recipient_peer_id||startedChallengeIds.has(c.id))return;
  startedChallengeIds.add(c.id);
  try{
+  await setChallengeBoardNames(c.recipient_id);
   showPage('home');
   if(typeof Peer==='undefined')throw new Error('PeerJS did not load. Refresh the page and try again.');
   base=Number(c.base_ms)||0;inc=Number(c.increment_ms)||0;resetClocks();render();

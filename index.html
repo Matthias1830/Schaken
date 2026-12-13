@@ -1417,7 +1417,7 @@ $('theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'
 
 /* Adjustable Elo tactics and local Stockfish opponent. */
 let puzzleMode=false,puzzleSolution=[],puzzleIndex=0,puzzleSide='w',puzzleSelection=-1,puzzleBusy=false,puzzleOriginal=null,botMode=false,botSide='b',botElo=1000,botThinking=false;
-let fogMode=false,fogThinking=false,fogCur=null,fogSelected=-1,fogPending=null,fogEnded='',fogBotElo=1000,fogOnline=false,fogColor='w',fogDc=null,fogBotSide='b',fogPly=0,fogDrawOffer=false,fogFogPopupShown='';
+let fogMode=false,fogThinking=false,fogCur=null,fogSelected=-1,fogPending=null,fogEnded='',fogBotElo=1000,fogOnline=false,fogColor='w',fogDc=null,fogBotSide='b',fogPly=0,fogDrawOffer=false,fogFogPopupShown='',fogStarted=false;
 let puzzleRecentIds=[];try{puzzleRecentIds=JSON.parse(localStorage.getItem('chess_puzzle_recent')||'[]');if(!Array.isArray(puzzleRecentIds))puzzleRecentIds=[]}catch(e){puzzleRecentIds=[]}
 let puzzlePool=[],puzzlePoolDifficulty='',puzzleApiCooldownUntil=Number(localStorage.getItem('chess_puzzle_api_cooldown')||0);try{const cached=JSON.parse(localStorage.getItem('chess_puzzle_pool')||'null');if(cached&&Array.isArray(cached.items)){puzzlePool=cached.items;puzzlePoolDifficulty=cached.difficulty||''}}catch(e){}
 let puzzleWrong=0,puzzleHinted=false,puzzleScore={solved:0,firstTry:0,hints:0,reveals:0,wrong:0,timedOut:0};
@@ -1529,9 +1529,9 @@ function fogRender(){
   if(shown){const img=document.createElement('img');img.src=IMG[piece];img.alt=piece;cell.appendChild(img)}
   cell.addEventListener('click',()=>fogClick(index));board.appendChild(cell);
  }
- $('fogTurn').textContent=fogEnded?(fogEnded==='d'?'Draw agreed.':fogEnded===fogColor?'You win!':'You lost.'):(fogOnline?(fogCur.turn===fogColor?'Your turn':'Opponent to move'):(fogThinking?'Bot is thinking…':fogCur.turn==='w'?'Your turn':'Bot to move'));
+ $('fogTurn').textContent=fogEnded?(fogEnded==='d'?'Draw agreed.':fogEnded===fogColor?'You win!':'You lost.'):(fogOnline?(fogCur.turn===fogColor?'Your turn':'Opponent to move'):(fogThinking?'Bot is thinking…':fogCur.turn===fogColor?'Your turn':'Bot to move'));
  $('fogStatus').textContent=fogEnded?(fogEnded==='d'?'Draw agreed.':fogEnded===fogColor?'Victory!':'Game over — your king was captured.'):(fogOnline?'Online Fog of War · Your opponent sees only their own vision.':'Capture the enemy king to win. Check and checkmate are not announced.');
- $('fogPromotion').hidden=!fogPending;$('fogSwap').hidden=fogPly>0;$('fogResign').hidden=!fogOnline||!!fogEnded;$('fogOfferDraw').hidden=!fogOnline||!!fogEnded||fogDrawOffer;
+ $('fogPromotion').hidden=!fogPending;$('fogSwap').hidden=fogPly>0;$('fogResign').hidden=!fogStarted||!!fogEnded;$('fogOfferDraw').hidden=!fogStarted||!!fogEnded||fogDrawOffer;
 }
 function fogClick(index){
  if(!fogMode||fogEnded||fogThinking||fogCur.turn!==fogColor||fogPending)return;
@@ -1551,14 +1551,14 @@ function fogApplyMove(move,sendMove){
 }
 function fogPlay(move){fogApplyMove(move,true)}
 function wireFogConnection(ch,color){
- fogDc=ch;fogOnline=true;fogMode=true;fogColor=color;fogBotSide=opp(color);fogThinking=false;fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogPly=0;fogDrawOffer=false;fogFogPopupShown='';
+ fogDc=ch;fogOnline=true;fogMode=true;fogStarted=true;fogColor=color;fogBotSide=opp(color);fogThinking=false;fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogPly=0;fogDrawOffer=false;fogFogPopupShown='';
  showPage('fog');$('fogBotControls').hidden=true;$('fogFriendControls').hidden=true;$('fogOnlineStatus').textContent='Connecting to your friend…';fogRender();
  ch.on('open',()=>{if(color==='b'){if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogready'}));$('fogOnlineStatus').textContent='Connected · You play Black.'}else $('fogOnlineStatus').textContent='Connected · You play White.';fogRender()});
  ch.on('data',data=>{try{const m=typeof data==='string'?JSON.parse(data):data;if(m?.t==='fogready'){$('fogOnlineStatus').textContent='Connected · You play Black.';return}if(m?.t==='fogrestart'){fogCur=init();fogEnded='';fogSelected=-1;fogPending=null;fogPly=0;fogDrawOffer=false;fogFogPopupShown='';fogRender();return}if(m?.t==='fogside'&&fogPly===0){fogColor=opp(m.color);fogBotSide=opp(fogColor);fogRender();return}if(m?.t==='fogresign'){fogEnded=m.winner;showFogGameOver();return}if(m?.t==='fogdrawoffer'){if(confirm('Your opponent offers a draw. Accept?')){fogEnded='d';if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogdrawresponse',accept:true}));showFogGameOver()}else if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogdrawresponse',accept:false}));return}if(m?.t==='fogdrawresponse'){$('fogDrawStatus').textContent=m.accept?'Your opponent accepted the draw.':'Your opponent declined the draw.';if(m.accept){fogEnded='d';showFogGameOver()}else{fogDrawOffer=false;$('fogOfferDraw').hidden=false}return}if(m?.t==='fogmove'){const u=String(m.uci||''),move=fogMoves(fogCur).find(x=>sqn(x.from)+sqn(x.to)+(x.promo||'').toLowerCase()===u.toLowerCase());if(move)fogApplyMove(move,false);else $('fogOnlineStatus').textContent='Could not match the opponent move. Please restart.'}}catch(e){$('fogOnlineStatus').textContent='Could not process opponent move: '+e.message}});
  ch.on('close',()=>{$('fogOnlineStatus').textContent='Your friend disconnected.';fogDc=null});ch.on('error',e=>$('fogOnlineStatus').textContent='Connection error: '+(e.message||'please try again'));
 }
 function startFogOnlineHost(challengeId){
- fogOnline=true;fogMode=true;fogColor='b';fogBotSide='w';fogCur=init();fogEnded='';fogSelected=-1;fogPending=null;fogPly=0;fogDrawOffer=false;fogFogPopupShown='';showPage('fog');$('fogBotControls').hidden=true;$('fogFriendControls').hidden=true;$('fogOnlineStatus').textContent='Creating your Fog of War room…';fogRender();
+ fogOnline=true;fogMode=true;fogStarted=true;fogColor='b';fogBotSide='w';fogCur=init();fogEnded='';fogSelected=-1;fogPending=null;fogPly=0;fogDrawOffer=false;fogFogPopupShown='';showPage('fog');$('fogBotControls').hidden=true;$('fogFriendControls').hidden=true;$('fogOnlineStatus').textContent='Creating your Fog of War room…';fogRender();
  closePeerClient();const room=new Peer();peerClient=room;room.on('open',async peerId=>{try{const r=await sbClient.from('challenges').update({recipient_peer_id:peerId}).eq('id',challengeId).eq('recipient_id',sbUser.id).eq('status','accepted').select('id,recipient_peer_id').maybeSingle();if(r.error)throw r.error;if(!r.data?.recipient_peer_id)throw new Error('Could not publish the invitation room.');$('fogOnlineStatus').textContent='Room ready · Waiting for your friend…'}catch(e){$('fogOnlineStatus').textContent=e.message||'Could not create room'}});
  room.on('connection',ch=>wireFogConnection(ch,'b'));room.on('error',e=>$('fogOnlineStatus').textContent=e.message||'Could not create room');
 }
@@ -1569,16 +1569,16 @@ function joinFogOnlineChallenge(peerId){
 function stopFogOnline(){if(fogDc){try{fogDc.close()}catch(e){}fogDc=null}if(peerClient)closePeerClient();fogOnline=false;$('fogBotControls').hidden=false;$('fogFriendControls').hidden=false}
 function showFogGameOver(){if(!fogEnded)return;const key=String(fogEnded)+'|'+fogPly;if(key===fogFogPopupShown)return;fogFogPopupShown=key;const outcome=fogEnded==='d'?'draw':fogEnded===fogColor?'win':'lose';$('gameOverTitle').textContent=outcome==='win'?'Victory!':outcome==='lose'?'Game over':"It's a draw!";const messages=gameOverMessages[outcome];$('gameOverMessage').textContent=messages[Math.floor(Math.random()*messages.length)];$('gameOverDetail').textContent=fogEnded==='d'?'Draw by agreement':outcome==='win'?'You captured the enemy king or your opponent resigned.':'Your king was captured or you resigned.';$('gameOverPopup').hidden=false;fogRender()}
 function fogSwapSides(){if(fogPly>0||fogEnded)return;fogColor=opp(fogColor);fogBotSide=opp(fogColor);fogSelected=-1;fogRender();if(fogOnline&&fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogside',color:fogColor}))}
-function fogResign(){if(!fogOnline||fogEnded||!confirm('Are you sure you want to resign?'))return;fogEnded=opp(fogColor);if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogresign',winner:fogEnded}));showFogGameOver()}
-function fogOfferDraw(){if(!fogOnline||fogEnded||fogDrawOffer)return;fogDrawOffer=true;$('fogDrawStatus').textContent='Draw offer sent…';$('fogOfferDraw').hidden=true;if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogdrawoffer'}))}
+function fogResign(){if(!fogStarted||fogEnded||!confirm('Are you sure you want to resign?'))return;fogEnded=opp(fogColor);if(fogOnline&&fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogresign',winner:fogEnded}));showFogGameOver()}
+function fogOfferDraw(){if(!fogStarted||fogEnded||fogDrawOffer)return;fogDrawOffer=true;$('fogDrawStatus').textContent=fogOnline?'Draw offer sent…':'Offering a draw to the bot…';$('fogOfferDraw').hidden=true;if(fogOnline){if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogdrawoffer'}));return}const value={P:1,N:3,B:3,R:5,Q:9};let balance=0;for(const p of fogCur.b)if(p)balance+=(p[0]===fogColor?1:-1)*(value[p[1]]||0);setTimeout(()=>{if(!fogMode||fogEnded)return;if(Math.abs(balance)<=3){fogEnded='d';$('fogDrawStatus').textContent='The bot accepted your draw offer.';showFogGameOver()}else{fogDrawOffer=false;$('fogDrawStatus').textContent='The bot declined your draw offer.';$('fogOfferDraw').hidden=false}},650)}
 $('fogSwap').addEventListener('click',fogSwapSides);$('fogResign').addEventListener('click',fogResign);$('fogOfferDraw').addEventListener('click',fogOfferDraw);
 function fogPromote(type){if(!fogPending)return;const move=fogPending.find(m=>m.promo===type);if(move)fogPlay(move)}
 function fogStart(){
- stopFogOnline();fogBotSide=opp(fogColor);fogPly=0;fogDrawOffer=false;fogFogPopupShown='';leavePuzzle();botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');
+ stopFogOnline();fogBotSide=opp(fogColor);fogPly=0;fogDrawOffer=false;fogFogPopupShown='';fogStarted=true;leavePuzzle();botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');
  fogMode=true;fogThinking=false;fogBotElo=Number($('fogBotElo').value||1000);fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';
- showPage('fog');fogRender();if(!sfWorker)startStockfish();setTimeout(fogRequestBot,300);
+ showPage('fog');fogRender();if(!sfWorker)startStockfish();setTimeout(()=>{if(fogMode&&!fogOnline&&fogCur&&fogCur.turn===fogBotSide)fogRequestBot()},300);
 }
-function fogRestart(){if(!fogMode)return;if(fogOnline){fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogPly=0;fogDrawOffer=false;fogFogPopupShown='';fogRender();if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogrestart'}));return}if(sfWorker)sfWorker.postMessage('stop');fogThinking=false;fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogPly=0;fogDrawOffer=false;fogFogPopupShown='';fogBotSide=opp(fogColor);fogRender();setTimeout(fogRequestBot,300)}
+function fogRestart(){if(!fogMode)return;if(fogOnline){fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogPly=0;fogDrawOffer=false;fogFogPopupShown='';fogRender();if(fogDc&&fogDc.open)fogDc.send(JSON.stringify({t:'fogrestart'}));return}if(sfWorker)sfWorker.postMessage('stop');fogThinking=false;fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogPly=0;fogDrawOffer=false;fogFogPopupShown='';fogBotSide=opp(fogColor);fogRender();setTimeout(()=>{if(fogCur&&fogCur.turn===fogBotSide)fogRequestBot()},300)}
 function fogRequestBot(){
  if(!fogMode||fogOnline||fogThinking||!fogCur||fogCur.turn!==fogBotSide||fogEnded)return;
  const capture=fogMoves(fogCur).find(m=>fogCur.b[m.to]===opp(fogBotSide)+'K');if(capture){fogPlay(capture);return}

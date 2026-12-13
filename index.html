@@ -122,6 +122,12 @@ textarea,.card input{width:100%;background:var(--bg)}
 .menu-grid button[data-page="online"]>.menu-icon{position:relative;display:block;width:40px;height:40px;flex:0 0 40px;overflow:hidden}.menu-grid button[data-page="online"]>.menu-icon .swords-menu-image{position:absolute;left:50%;top:50%;display:block;width:80px;height:80px;max-width:none;object-fit:contain;transform:translate(-50%,-50%);mix-blend-mode:screen;filter:grayscale(1) contrast(2.2) brightness(1.08);pointer-events:none}@keyframes puzzleWrongShake{0%,100%{transform:translateX(0)}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}#puzzleBoard .sq.puzzle-wrong{background:#f3aaaa!important;box-shadow:inset 0 0 0 3px #d47777;animation:puzzleWrongShake .22s ease-in-out 2}#puzzleStatus.puzzle-error{color:#963f3f;background:#fff0f0;border:2px solid #e6aaaa;border-radius:10px;padding:10px 12px;font-weight:800}#puzzleStatus.puzzle-error:before{content:"✖ ";font-size:1.15em}#puzzleBoard .sq.puzzle-hint{background:#75b9f5!important;box-shadow:inset 0 0 0 4px #2878c7;}
 
 .game-over-overlay{position:fixed;inset:0;z-index:3000;display:grid;place-items:center;padding:18px;background:rgba(12,18,10,.62);backdrop-filter:blur(4px)}.game-over-dialog{position:relative;width:min(440px,100%);padding:30px 26px 24px;text-align:center;background:var(--card);color:var(--fg);border:1px solid var(--line);border-radius:22px;box-shadow:0 24px 80px rgba(0,0,0,.32);animation:gameOverPop .22s ease-out}.game-over-dialog:before{content:"";display:block;width:58px;height:5px;margin:0 auto 18px;border-radius:9px;background:var(--acc)}.game-over-dialog h2{margin:0 0 10px;font-size:clamp(25px,6vw,32px);line-height:1.15}.game-over-dialog p{margin:0;color:var(--mut);font-size:16px}.game-over-dialog .game-over-detail{margin-top:12px;font-size:13px}.game-over-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:22px}@keyframes gameOverPop{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:translateY(0) scale(1)}}
+.fog-panel{width:min(100%,620px)}
+.fog-bw{width:100%;max-width:620px}
+#fogBoard{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));aspect-ratio:1;width:100%;border-radius:12px;overflow:hidden;user-select:none;touch-action:manipulation}
+#fogBoard .sq img{width:88%;height:88%;pointer-events:none}
+#fogBoard .fog-hidden{background:repeating-linear-gradient(135deg,#252b36,#252b36 8px,#303846 8px,#303846 16px)!important;box-shadow:inset 0 0 0 1px rgba(255,255,255,.07);cursor:default}
+#fogBoard .fog-selected{box-shadow:inset 0 0 0 4px #e5c34b}
 </style></head><body>
 <div class="app"><header class="top"><button id="menuToggle" class="waffle" aria-label="Open navigation menu" aria-expanded="false"><span class="waffle-lines" aria-hidden="true"><i></i><i></i><i></i></span><span id="menuInviteBadge" class="notification-badge" hidden></span></button><h1>Chess</h1><div class="top-actions"><button id="theme" class="sw" role="switch" aria-checked="false" aria-label="Dark mode"><span class="k">☀</span></button></div><div id="appMenu" class="app-menu" hidden><div class="menu-grid"><button type="button" data-page="home"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><rect x="2.5" y="2.5" width="23" height="23" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8.25 3v22M14 3v22M19.75 3v22M3 8.25h22M3 14h22M3 19.75h22" stroke="currentColor" stroke-width="1.4"/><path d="M3 3h5.25v5.25H3zm11.5 0h5.25v5.25H14zM8.75 8.75H14V14H8.75zm11.5 0h5.25V14h-5.25zM3 14h5.25v5.25H3zm11.5 0h5.25v5.25H14zM8.75 19.75H14V25H8.75zm11.5 0h5.25V25h-5.25z" fill="currentColor" opacity=".16"/></svg></span>Board</button><button type="button" data-page="online"><span class="menu-icon" aria-hidden="true"><img class="swords-menu-image" src="data:image/webp;base64,UklGRg6VAABXRUJQVlA4WAoAAAAIAAAA/wMA/wMAVlA4IGgvAADwewGdASoA
 BAAEPj0eikUiIYh8vBAB4lpbvx0WH//OT/u7AtfluxX5OMH3zSvm3V/4uVtC
@@ -972,7 +978,7 @@ cPOLbmNsYWltU2lnbmF0dXJlomN1cmx4TXNlbGYjanVtYmY9L2MycGEvdXJu
 OmMycGE6N2YwODgwYTEtMWI0YS1hNWU1LTU1NDUtNGNhYTUyMTllNTI4L2My
 cGEuc2lnbmF0dXJlZGhhc2hYIAvoheuKjtHKwMvAim2br0mcxbdpEpfWkw7W
 v6iITw8h
-" alt=""></span>Play online</button><button type="button" data-page="friends"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 34 30"><g fill="currentColor"><circle cx="7" cy="8" r="3.3"/><path d="M1.5 24c.3-4.5 2-7 5.5-7s5.2 2.5 5.5 7H1.5Z"/><circle cx="17" cy="6.8" r="4.3"/><path d="M9.8 25c.4-5.7 2.8-8.8 7.2-8.8s6.8 3.1 7.2 8.8H9.8Z"/><circle cx="27" cy="8" r="3.3"/><path d="M21.5 24c.3-4.5 2-7 5.5-7s5.2 2.5 5.5 7h-11Z"/></g><path d="M.8 27.5h32.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Friends<span id="friendsInviteBadge" class="notification-badge" hidden></span></button><button type="button" data-page="stats"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M3 24V4M3 24h23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="7" y="15" width="3.5" height="7" rx=".8" fill="currentColor" opacity=".65"/><rect x="13" y="10" width="3.5" height="12" rx=".8" fill="currentColor" opacity=".65"/><rect x="19" y="6" width="3.5" height="16" rx=".8" fill="currentColor" opacity=".65"/><path d="m6 13 6-4 5 1 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m19.5 4 3.5 0-.2 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Statistics</button><button type="button" data-page="profile"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="8" r="4.2" fill="currentColor"/><path d="M6.5 24c.4-6.1 2.9-9.2 7.5-9.2s7.1 3.1 7.5 9.2h-15Z" fill="currentColor"/><path d="M4 26h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Profile</button><button type="button" data-page="history"><span class="menu-icon clock-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 7.5V14l4.8 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 4.5 3.2 7M23 4.5 24.8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Finished games</button><button type="button" data-page="puzzles"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M10 3.5a3.5 3.5 0 1 1 7 0V6h4a2 2 0 0 1 2 2v4h1.5a3.5 3.5 0 1 1 0 7H23v4a2 2 0 0 1-2 2h-4v-1.5a3.5 3.5 0 1 0-7 0V25H6a2 2 0 0 1-2-2v-4h1.5a3.5 3.5 0 1 0 0-7H4V8a2 2 0 0 1 2-2h4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>Puzzles</button></div><div class="appearance"><label>Board theme<select id="boardTheme"><option value="classic">Classic green</option><option value="blue">Ocean blue</option><option value="walnut">Walnut</option><option value="slate">Slate</option><option value="emerald">Emerald</option></select></label><label>Piece style<select id="pieceStyle"><option value="classic">Classic</option><option value="wood">Warm wood</option><option value="ocean">Ocean blue</option><option value="mono">Stone</option><option value="royal">Royal purple</option></select></label></div></div></header>
+" alt=""></span>Play online</button><button type="button" data-page="friends"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 34 30"><g fill="currentColor"><circle cx="7" cy="8" r="3.3"/><path d="M1.5 24c.3-4.5 2-7 5.5-7s5.2 2.5 5.5 7H1.5Z"/><circle cx="17" cy="6.8" r="4.3"/><path d="M9.8 25c.4-5.7 2.8-8.8 7.2-8.8s6.8 3.1 7.2 8.8H9.8Z"/><circle cx="27" cy="8" r="3.3"/><path d="M21.5 24c.3-4.5 2-7 5.5-7s5.2 2.5 5.5 7h-11Z"/></g><path d="M.8 27.5h32.4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Friends<span id="friendsInviteBadge" class="notification-badge" hidden></span></button><button type="button" data-page="stats"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M3 24V4M3 24h23" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><rect x="7" y="15" width="3.5" height="7" rx=".8" fill="currentColor" opacity=".65"/><rect x="13" y="10" width="3.5" height="12" rx=".8" fill="currentColor" opacity=".65"/><rect x="19" y="6" width="3.5" height="16" rx=".8" fill="currentColor" opacity=".65"/><path d="m6 13 6-4 5 1 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="m19.5 4 3.5 0-.2 3.5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Statistics</button><button type="button" data-page="profile"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="8" r="4.2" fill="currentColor"/><path d="M6.5 24c.4-6.1 2.9-9.2 7.5-9.2s7.1 3.1 7.5 9.2h-15Z" fill="currentColor"/><path d="M4 26h20" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>Profile</button><button type="button" data-page="history"><span class="menu-icon clock-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M14 7.5V14l4.8 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 4.5 3.2 7M23 4.5 24.8 7" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Finished games</button><button type="button" data-page="puzzles"><span class="menu-icon" aria-hidden="true"><svg viewBox="0 0 28 28"><path d="M10 3.5a3.5 3.5 0 1 1 7 0V6h4a2 2 0 0 1 2 2v4h1.5a3.5 3.5 0 1 1 0 7H23v4a2 2 0 0 1-2 2h-4v-1.5a3.5 3.5 0 1 0-7 0V25H6a2 2 0 0 1-2-2v-4h1.5a3.5 3.5 0 1 0 0-7H4V8a2 2 0 0 1 2-2h4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></span>Puzzles</button><button type="button" data-page="fog"><span class="menu-icon" aria-hidden="true">🌫️</span>Fog of War</button></div><div class="appearance"><label>Board theme<select id="boardTheme"><option value="classic">Classic green</option><option value="blue">Ocean blue</option><option value="walnut">Walnut</option><option value="slate">Slate</option><option value="emerald">Emerald</option></select></label><label>Piece style<select id="pieceStyle"><option value="classic">Classic</option><option value="wood">Warm wood</option><option value="ocean">Ocean blue</option><option value="mono">Stone</option><option value="royal">Royal purple</option></select></label></div></div></header>
 <div class="wrap">
 <div class="left" id="boardPanel">
 <div class="names"><input id="wn" placeholder="White player"><input id="bn" placeholder="Black player"></div>
@@ -984,6 +990,14 @@ v6iITw8h
 <div class="left" id="puzzleBoardPanel" hidden>
  <div class="names"><strong>Chess puzzle</strong><span class="friend-message">Solve the position on this separate board.</span></div>
  <div class="bw puzzle-bw"><div id="puzzleBoard"></div><div id="puzzlePopup" class="puzzle-overlay" hidden><div class="puzzle-dialog" role="dialog" aria-modal="true" aria-labelledby="puzzlePopupTitle"><button id="puzzlePopupClose" class="puzzle-close" type="button" aria-label="Close popup">×</button><h2 id="puzzlePopupTitle">Puzzle solved!</h2><p id="puzzlePopupMessage"></p><div id="puzzlePopupStats"></div><div class="bar"><button id="puzzlePopupNew" class="pri" type="button">New puzzle</button><button id="puzzlePopupScore" type="button">See score</button></div></div></div></div>
+</div>
+<div class="left fog-panel" id="fogPanel" hidden>
+ <div class="names"><strong>Fog of War</strong><span class="friend-message">Capture the enemy king. Check is not announced, and enemy pieces remain hidden outside your vision.</span></div>
+ <div class="bar"><label>Bot strength <select id="fogBotElo"><option value="400">400 Elo</option><option value="600">600 Elo</option><option value="800">800 Elo</option><option value="1000" selected>1000 Elo</option><option value="1200">1200 Elo</option><option value="1400">1400 Elo</option><option value="1600">1600 Elo</option><option value="1800">1800 Elo</option><option value="2000">2000 Elo</option><option value="2200">2200 Elo</option><option value="2500">2500 Elo</option></select></label><button id="fogStart" class="pri" type="button">Play against bot</button><button id="fogRestart" type="button">New game</button></div>
+ <div class="pl"><b id="fogTurn">Press Play against bot to start</b></div>
+ <div class="bw fog-bw"><div id="fogBoard"></div></div>
+ <div id="fogPromotion" class="bar" hidden><span>Promote to:</span><button type="button" data-fogpromo="Q">Queen</button><button type="button" data-fogpromo="R">Rook</button><button type="button" data-fogpromo="B">Bishop</button><button type="button" data-fogpromo="N">Knight</button></div>
+ <p class="friend-message" id="fogStatus" role="status">Your pieces reveal the squares they can see. No move list or move indicators are shown.</p>
 </div>
 <div id="gameOverPopup" class="game-over-overlay" hidden><div class="game-over-dialog" role="dialog" aria-modal="true" aria-labelledby="gameOverTitle"><h2 id="gameOverTitle">Game over</h2><p id="gameOverMessage"></p><p id="gameOverDetail" class="game-over-detail"></p><div class="game-over-actions"><button id="gameOverClose" type="button">Close</button><button id="gameOverNew" class="pri" type="button">New game</button></div></div></div>
 <div class="right" id="pagesRight" hidden><div class="card page-card" id="puzzlesCard" data-page="puzzles" hidden><h2>Chess puzzles</h2><p class="friend-message">Choose a target rating. You’ll get a tactical puzzle around that level from the Lichess puzzle collection.</p><div class="bar"><label>Puzzle Elo <select id="puzzleElo"><option>400</option><option>600</option><option>800</option><option selected>1000</option><option>1200</option><option>1400</option><option>1600</option><option>1800</option><option>2000</option><option>2200</option><option>2500</option></select></label><label>Time limit <select id="puzzleTimeLimit"><option value="0">No timer</option><option value="30">30 seconds</option><option value="60">1 minute</option><option value="90">90 seconds</option><option value="120">2 minutes</option><option value="180">3 minutes</option><option value="300">5 minutes</option></select></label><span id="puzzleTimer" class="friend-message" aria-live="polite">Timer: Off</span><button id="newPuzzle" class="pri" type="button">New puzzle</button><button id="puzzleHint" type="button" disabled>Hint</button><button id="puzzleReveal" type="button" disabled>Show solution</button><button id="puzzleScore" type="button">See score</button></div><div id="puzzleStatus" role="status">Choose an Elo and press New puzzle.</div><div id="puzzleMeta" class="friend-message"></div></div>
@@ -1137,6 +1151,7 @@ function startStockfish(){
    }
    if(line.startsWith('bestmove ')){
     reviewSearchActive=false;
+    if(fogMode&&fogThinking){fogBotMove(line.split(/\s+/)[1]||'');return;}
     if(botMode&&botThinking){botThinking=false;const u=line.split(/\s+/)[1];const bm=uciMove(cur,u||'');if(bm)play(bm);return;}
     if(analysisPending){fullAnalysis=analysisPending;analysisPending=null;runAnalysisPosition();return}
     if(fullAnalysis){
@@ -1402,6 +1417,7 @@ $('theme').onclick=()=>setTheme(document.documentElement.dataset.theme=='dark'?'
 
 /* Adjustable Elo tactics and local Stockfish opponent. */
 let puzzleMode=false,puzzleSolution=[],puzzleIndex=0,puzzleSide='w',puzzleSelection=-1,puzzleBusy=false,puzzleOriginal=null,botMode=false,botSide='b',botElo=1000,botThinking=false;
+let fogMode=false,fogThinking=false,fogCur=null,fogSelected=-1,fogPending=null,fogEnded='',fogBotElo=1000;
 let puzzleRecentIds=[];try{puzzleRecentIds=JSON.parse(localStorage.getItem('chess_puzzle_recent')||'[]');if(!Array.isArray(puzzleRecentIds))puzzleRecentIds=[]}catch(e){puzzleRecentIds=[]}
 let puzzlePool=[],puzzlePoolDifficulty='',puzzleApiCooldownUntil=Number(localStorage.getItem('chess_puzzle_api_cooldown')||0);try{const cached=JSON.parse(localStorage.getItem('chess_puzzle_pool')||'null');if(cached&&Array.isArray(cached.items)){puzzlePool=cached.items;puzzlePoolDifficulty=cached.difficulty||''}}catch(e){}
 let puzzleWrong=0,puzzleHinted=false,puzzleScore={solved:0,firstTry:0,hints:0,reveals:0,wrong:0,timedOut:0};
@@ -1484,6 +1500,76 @@ function puzzleClick(i){
 function puzzleHint(){const u=puzzleSolution[puzzleIndex];if(!u)return;puzzleHinted=true;puzzleScore.hints++;savePuzzleScore();puzzleHintSquare=('abcdefgh'.indexOf(u[0])+(Number(u[1])-1)*8);render();setPuzzleStatus('Hint: move the highlighted piece from '+u.slice(0,2)+'.')}
 function puzzleReveal(){if(!puzzleSolution.length)return;puzzleHinted=true;puzzleScore.reveals++;savePuzzleScore();setPuzzleStatus('Solution: '+puzzleSolution.slice(puzzleIndex).map(x=>x.slice(0,2)+'–'+x.slice(2,4)).join(', '));}
 function leavePuzzle(){stopPuzzleTimer();if(!puzzleMode)return;puzzleMode=false;if(puzzleOriginal){({cur,hist,sel,flip,pend,base,inc,T,run,last,flagged,ended,gameStarted}=puzzleOriginal);puzzleOriginal=null}puzzleSolution=[];puzzleIndex=0;puzzleWrongSquares=[];puzzleHintSquare=-1;render()}
+function fogVisible(position,color){
+ const seen=new Set();
+ const add=(r,f)=>{if(r>=0&&r<8&&f>=0&&f<8)seen.add(r*8+f)};
+ for(let i=0;i<64;i++){
+  const piece=position.b[i];if(!piece||piece[0]!==color)continue;
+  const r=i>>3,f=i&7,type=piece[1];add(r,f);
+  if(type==='P'){const d=color==='w'?1:-1;add(r+d,f);add(r+d,f-1);add(r+d,f+1);if(r===(color==='w'?1:6)&&!position.b[i+d*8])add(r+2*d,f);continue}
+  for(const[dr,df] of (DIR[type]||[])){let rr=r+dr,ff=f+df;while(rr>=0&&rr<8&&ff>=0&&ff<8){add(rr,ff);if(position.b[rr*8+ff]||type==='N'||type==='K')break;rr+=dr;ff+=df}}
+ }
+ return seen;
+}
+function fogMoves(position){
+ return pseudo(position).filter(m=>{
+  if(m.flag==='K'||m.flag==='Q'){const dest=make(position,m);return !attacked(position.b,m.from,opp(position.turn))&&!attacked(position.b,m.flag==='K'?m.from+1:m.from-1,opp(position.turn))&&!attacked(dest.b,m.to,opp(position.turn))}
+  return true;
+ });
+}
+function fogRender(){
+ if(!fogMode||!fogCur)return;
+ const board=$('fogBoard'),visible=fogVisible(fogCur,'w');board.innerHTML='';
+ for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+  const rank=7-row,file=col,index=rank*8+file,piece=fogCur.b[index],own=piece&&piece[0]==='w',shown=own||(piece&&visible.has(index)),cell=document.createElement('div');
+  cell.className='sq '+((rank+file)%2?'l':'d');
+  if(!visible.has(index)&&!own)cell.classList.add('fog-hidden');
+  if(fogSelected===index)cell.classList.add('fog-selected');
+  cell.dataset.i=index;
+  if(shown){const img=document.createElement('img');img.src=IMG[piece];img.alt=piece;cell.appendChild(img)}
+  cell.addEventListener('click',()=>fogClick(index));board.appendChild(cell);
+ }
+ $('fogTurn').textContent=fogEnded?(fogEnded==='w'?'You win — the enemy king was captured.':'Your king was captured.'):(fogThinking?'Bot is thinking…':fogCur.turn==='w'?'Your turn':'Bot to move');
+ $('fogStatus').textContent=fogEnded?(fogEnded==='w'?'Victory!':'Game over — the bot captured your king.'):'Capture the enemy king to win. Check and checkmate are not announced.';
+ $('fogPromotion').hidden=!fogPending;
+}
+function fogClick(index){
+ if(!fogMode||fogEnded||fogThinking||fogCur.turn!=='w'||fogPending)return;
+ const piece=fogCur.b[index];
+ if(fogSelected<0){if(piece&&piece[0]==='w'){fogSelected=index;fogRender()}return}
+ if(piece&&piece[0]==='w'){fogSelected=index;fogRender();return}
+ const options=fogMoves(fogCur).filter(m=>m.from===fogSelected&&m.to===index);
+ if(!options.length){fogSelected=-1;fogRender();return}
+ if(options.length>1){fogPending=options;fogRender();return}
+ fogPlay(options[0]);
+}
+function fogPlay(move){
+ fogCur=make(fogCur,move);fogSelected=-1;fogPending=null;
+ if(!fogCur.b.includes('wK'))fogEnded='b';else if(!fogCur.b.includes('bK'))fogEnded='w';
+ fogRender();if(!fogEnded&&fogCur.turn==='b')fogRequestBot();
+}
+function fogPromote(type){if(!fogPending)return;const move=fogPending.find(m=>m.promo===type);if(move)fogPlay(move)}
+function fogStart(){
+ leavePuzzle();botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');
+ fogMode=true;fogThinking=false;fogBotElo=Number($('fogBotElo').value||1000);fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';
+ showPage('fog');fogRender();if(!sfWorker)startStockfish();setTimeout(fogRequestBot,300);
+}
+function fogRestart(){if(!fogMode)return;if(sfWorker)sfWorker.postMessage('stop');fogThinking=false;fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';fogRender();setTimeout(fogRequestBot,300)}
+function fogRequestBot(){
+ if(!fogMode||fogThinking||!fogCur||fogCur.turn!=='b'||fogEnded)return;
+ const capture=fogMoves(fogCur).find(m=>fogCur.b[m.to]==='wK');if(capture){fogPlay(capture);return}
+ if(!sfWorker||!sfReady){if(!sfWorker)startStockfish();setTimeout(fogRequestBot,500);return}
+ fogThinking=true;fogRender();const skill=Math.max(0,Math.min(20,Math.round((fogBotElo-400)/105)));
+ sfWorker.postMessage('stop');sfWorker.postMessage('setoption name Skill Level value '+skill);sfWorker.postMessage('position fen '+positionFen(fogCur));sfWorker.postMessage('go movetime 1000');
+}
+function fogBotMove(uci){
+ fogThinking=false;if(!fogMode||!fogCur||fogCur.turn!=='b'||fogEnded)return;
+ const move=fogMoves(fogCur).find(m=>sqn(m.from)+sqn(m.to)+(m.promo||'').toLowerCase()===(uci||'').toLowerCase());
+ if(move){fogPlay(move);return}
+ const choices=fogMoves(fogCur);if(choices.length)fogPlay(choices[Math.floor(Math.random()*choices.length)]);else{fogEnded='w';fogRender()}
+}
+$('fogStart').addEventListener('click',fogStart);$('fogRestart').addEventListener('click',fogRestart);
+document.querySelectorAll('[data-fogpromo]').forEach(button=>button.addEventListener('click',()=>fogPromote(button.dataset.fogpromo)));
 function startBotGame(){
  leavePuzzle();botElo=Number($('botElo').value||1000);botMode=true;botSide='b';ended='';flagged='';hist=[];cur=init();sel=-1;pend=null;flip=false;gameStarted=true;run=false;T={w:base,b:base};if($('bn'))$('bn').value='Stockfish ('+botElo+' Elo)';$('botStart').hidden=true;$('botStop').hidden=false;render();setTimeout(requestBotMove,200)
 }
@@ -1501,7 +1587,7 @@ $('puzzlePopupNew')?.addEventListener('click',()=>{ $('puzzlePopup').hidden=true
 $('puzzlePopupScore')?.addEventListener('click',showPuzzleScore);
 
 $('botStart')?.addEventListener('click',startBotGame);$('botStop')?.addEventListener('click',stopBotGame);
-function showPage(page){if(puzzleMode&&page!=='puzzles')leavePuzzle();const home=page==='home',puzzles=page==='puzzles';$('boardPanel').hidden=!home;$('puzzleBoardPanel').hidden=!puzzles;$('pagesRight').hidden=false;document.querySelectorAll('.page-card').forEach(el=>{el.hidden=home?!(el.dataset.page==='chat'||el.dataset.page==='moves'):el.dataset.page!==page});if(home||puzzles)window.scrollTo({top:0,behavior:'smooth'});else{const el=document.querySelector('.page-card[data-page="'+page+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}}
+function showPage(page){if(page!=='fog'&&fogMode){fogMode=false;fogThinking=false;if(sfWorker)sfWorker.postMessage('stop')}if(puzzleMode&&page!=='puzzles')leavePuzzle();const home=page==='home',puzzles=page==='puzzles',fog=page==='fog';$('boardPanel').hidden=!home;$('puzzleBoardPanel').hidden=!puzzles;$('fogPanel').hidden=!fog;$('pagesRight').hidden=home||puzzles||fog;document.querySelectorAll('.page-card').forEach(el=>{el.hidden=home?!(el.dataset.page==='chat'||el.dataset.page==='moves'):el.dataset.page!==page});if(home||puzzles||fog)window.scrollTo({top:0,behavior:'smooth'});else{const el=document.querySelector('.page-card[data-page="'+page+'"]');if(el)el.scrollIntoView({behavior:'smooth',block:'start'})}}
  const menuButton=$('menuToggle'),menu=$('appMenu');menuButton.type='button';menuButton.setAttribute('aria-controls','appMenu');menuButton.addEventListener('click',e=>{e.stopPropagation();menu.hidden=!menu.hidden;menuButton.setAttribute('aria-expanded',String(!menu.hidden))});menu.addEventListener('click',e=>{const b=e.target.closest('[data-page]');if(!b)return;e.stopPropagation();showPage(b.dataset.page);menu.hidden=true;menuButton.setAttribute('aria-expanded','false')});document.addEventListener('pointerdown',e=>{if(!menu.hidden&&!menu.contains(e.target)&&!menuButton.contains(e.target)){menu.hidden=true;menuButton.setAttribute('aria-expanded','false')}});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!menu.hidden){menu.hidden=true;menuButton.setAttribute('aria-expanded','false');menuButton.focus()}});showPage('home');$('boardTheme').onchange=e=>setBoardTheme(e.target.value);$('pieceStyle').onchange=e=>setPieceStyle(e.target.value);{let bt='classic';try{bt=localStorage.getItem('chess_board_theme')||'classic'}catch(e){}setBoardTheme(bt)}{let ps='classic';try{ps=localStorage.getItem('chess_piece_style')||'classic'}catch(e){}setPieceStyle(ps)}
 {let t=null;try{t=localStorage.getItem('chess_theme')}catch(e){}setTheme(t||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))}
 

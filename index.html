@@ -1569,7 +1569,7 @@ function joinFogOnlineChallenge(peerId){
 function stopFogOnline(){if(fogDc){try{fogDc.close()}catch(e){}fogDc=null}fogOnline=false;$('fogBotControls').hidden=false;$('fogFriendControls').hidden=false}
 function fogPromote(type){if(!fogPending)return;const move=fogPending.find(m=>m.promo===type);if(move)fogPlay(move)}
 function fogStart(){
- stopFogOnline();leavePuzzle();botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');
+ stopFogOnline();fogColor='w';leavePuzzle();botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');
  fogMode=true;fogThinking=false;fogBotElo=Number($('fogBotElo').value||1000);fogCur=init();fogSelected=-1;fogPending=null;fogEnded='';
  showPage('fog');fogRender();if(!sfWorker)startStockfish();setTimeout(fogRequestBot,300);
 }

@@ -1566,7 +1566,7 @@ function joinFogOnlineChallenge(peerId){
  fogOnline=true;fogMode=true;fogColor='w';fogCur=init();fogEnded='';fogSelected=-1;fogPending=null;showPage('fog');$('fogBotControls').hidden=true;$('fogFriendControls').hidden=true;$('fogOnlineStatus').textContent='Joining your friend’s game…';fogRender();
  closePeerClient();const client=new Peer();peerClient=client;client.on('open',()=>{const ch=client.connect(peerId,{reliable:true});wireFogConnection(ch,'w')});client.on('error',e=>$('fogOnlineStatus').textContent=e.message||'Could not join the game');
 }
-function stopFogOnline(){if(fogDc){try{fogDc.close()}catch(e){}fogDc=null}fogOnline=false;$('fogBotControls').hidden=false;$('fogFriendControls').hidden=false}
+function stopFogOnline(){if(fogDc){try{fogDc.close()}catch(e){}fogDc=null}if(peerClient)closePeerClient();fogOnline=false;$('fogBotControls').hidden=false;$('fogFriendControls').hidden=false}
 function fogPromote(type){if(!fogPending)return;const move=fogPending.find(m=>m.promo===type);if(move)fogPlay(move)}
 function fogStart(){
  stopFogOnline();fogColor='w';leavePuzzle();botMode=false;botThinking=false;if(sfWorker)sfWorker.postMessage('stop');
